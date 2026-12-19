@@ -332,8 +332,8 @@ export default function CityPage() {
           </div>
 
           {/* City Legend */}
-          <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-20">
-            <CityLegend />
+          <div className="absolute bottom-3 left-3 right-3 z-20">
+            <CityLegend collapsible />
           </div>
         </div>
 

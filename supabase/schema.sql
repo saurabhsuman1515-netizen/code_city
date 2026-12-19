@@ -46,10 +46,23 @@ create table if not exists public.user_subscriptions (
   updated_at timestamptz default now()
 );
 
+create table if not exists public.waitlist (
+  id uuid primary key default gen_random_uuid(),
+  email text not null check (char_length(email) <= 254),
+  plan text not null check (plan in ('pro', 'team')),
+  created_at timestamptz not null default now(),
+  unique (email, plan)
+);
+
 -- Enable Row Level Security (private repositories are isolated to their owner)
 alter table public.repositories enable row level security;
 alter table public.analysis_snapshots enable row level security;
 alter table public.user_subscriptions enable row level security;
+alter table public.waitlist enable row level security;
+
+create policy "Anyone can join the waitlist"
+  on public.waitlist for insert
+  with check (true);
 
 create policy "Users can view their own repositories"
   on public.repositories for select

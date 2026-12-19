@@ -5,16 +5,18 @@ import type { CityAnalysis, RiskWeights, SavedCityRecord } from './types';
 const INDEX_KEY = 'codecity:saved-index:v1';
 const CITY_PREFIX = 'codecity:analysis:v1:';
 const WEIGHTS_KEY = 'codecity:weights:v1';
+const privateSessionAnalyses = new Map<string, CityAnalysis>();
 
 function canUseStorage(): boolean {
   return typeof window !== 'undefined' && typeof window.localStorage !== 'undefined';
 }
 
 export function saveCityAnalysis(analysis: CityAnalysis): void {
+  if (analysis.repository.isPrivate) {
+    privateSessionAnalyses.set(analysis.id, analysis);
+    return;
+  }
   if (!canUseStorage()) return;
-
-  // Never persist private repository analyses in browser localStorage caches
-  if (analysis.repository.isPrivate) return;
 
   try {
     window.localStorage.setItem(
@@ -49,6 +51,8 @@ export function getCityAnalysis(repositoryId: string): CityAnalysis | null {
   if (repositoryId === DEMO_REPO_ID || repositoryId === 'demo') {
     return createDemoCityAnalysis();
   }
+  const privateAnalysis = privateSessionAnalyses.get(repositoryId);
+  if (privateAnalysis) return privateAnalysis;
   if (!canUseStorage()) return null;
 
   try {
@@ -73,6 +77,7 @@ export function listSavedCities(): SavedCityRecord[] {
 }
 
 export function deleteSavedCity(repositoryId: string): void {
+  privateSessionAnalyses.delete(repositoryId);
   if (!canUseStorage()) return;
   try {
     window.localStorage.removeItem(`${CITY_PREFIX}${repositoryId}`);

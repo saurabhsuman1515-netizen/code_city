@@ -76,6 +76,42 @@ export function sanitizeRepoId(owner: string, name: string): string {
   return `${owner}--${name}`.toLowerCase().replace(/[^a-z0-9-_]/g, '-');
 }
 
+export function normalizeGitHubRepoInput(input: string): string | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+
+  const shorthand = trimmed.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/);
+  if (shorthand && isValidRepoSlug(shorthand[1]) && isValidRepoSlug(shorthand[2])) {
+    return `https://github.com/${shorthand[1]}/${shorthand[2]}`;
+  }
+
+  try {
+    const url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+    if (
+      !['github.com', 'www.github.com'].includes(url.hostname.toLowerCase()) ||
+      url.port ||
+      url.username ||
+      url.password
+    ) {
+      return null;
+    }
+
+    const [owner, rawRepo] = url.pathname.split('/').filter(Boolean);
+    const repo = rawRepo?.replace(/\.git$/i, '');
+    if (!owner || !repo || !isValidRepoSlug(owner) || !isValidRepoSlug(repo)) {
+      return null;
+    }
+
+    return `https://github.com/${owner}/${repo}`;
+  } catch {
+    return null;
+  }
+}
+
+function isValidRepoSlug(value: string): boolean {
+  return value.length <= 100 && value !== '.' && value !== '..' && /^[A-Za-z0-9_.-]+$/.test(value);
+}
+
 export function detectLanguageFromPath(filePath: string): {
   extension: string;
   language: string;

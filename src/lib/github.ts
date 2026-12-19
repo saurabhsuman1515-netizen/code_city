@@ -122,9 +122,10 @@ export async function githubFetchJson<T>(
   let response: Response;
 
   try {
+    const token = options?.token || process.env.GITHUB_TOKEN;
     response = await fetch(url, {
       headers: buildHeaders(options),
-      next: { revalidate: 300 },
+      ...(token ? { cache: 'no-store' as const } : { next: { revalidate: 300 } }),
     });
   } catch {
     throw new GitHubApiError(
@@ -280,6 +281,7 @@ export async function fetchRawFileContent(
             ...buildHeaders({ token }),
             Accept: 'application/vnd.github.raw+json',
           },
+          cache: 'no-store',
         }
       );
       if (!res.ok) return null;

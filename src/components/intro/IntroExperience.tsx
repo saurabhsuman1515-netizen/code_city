@@ -63,7 +63,9 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
   const [fadingOut, setFadingOut] = useState(false);
   const [showLogo, setShowLogo] = useState(false);
   const [simplified, setSimplified] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const elapsedRef = useRef(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const webglSupported = useWebGLSupport();
 
   const finishIntro = useCallback(() => {
@@ -73,10 +75,11 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
       // ignore storage errors
     }
     setFadingOut(true);
+    const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650;
     window.setTimeout(() => {
       setVisible(false);
       onComplete?.();
-    }, 650);
+    }, duration);
   }, [onComplete]);
 
   useEffect(() => {
@@ -84,6 +87,7 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
     const prefersReduced = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     ).matches;
+    setReducedMotion(prefersReduced);
     if (prefersReduced && !forcePlay) {
       return;
     }
@@ -105,6 +109,12 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
     setShowLogo(false);
     setVisible(true);
 
+    if (prefersReduced) {
+      setShowLogo(true);
+      const doneTimer = window.setTimeout(() => finishIntro(), 1800);
+      return () => window.clearTimeout(doneTimer);
+    }
+
     // Guaranteed fallback timeline even if WebGL runs slowly or is unavailable
     const logoTimer = window.setTimeout(() => setShowLogo(true), 2850);
     const doneTimer = window.setTimeout(() => finishIntro(), 4350);
@@ -119,7 +129,22 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
     if (!visible) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') finishIntro();
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+      }
     };
+    dialogRef.current?.querySelector<HTMLElement>('button')?.focus();
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [visible, finishIntro]);
@@ -136,17 +161,19 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
     <AnimatePresence>
       {visible && (
         <motion.div
+          ref={dialogRef}
           role="dialog"
           aria-label="CodeCity ecosystem introduction"
+          aria-modal="true"
           initial={{ opacity: 1 }}
           animate={{ opacity: fadingOut ? 0 : 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: reducedMotion ? 0 : 0.65, ease: [0.22, 1, 0.36, 1] }}
           className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#040706]"
         >
           {/* 3D Living Tree & Butterfly Canvas */}
           <div className="absolute inset-0">
-            {webglSupported === true ? (
+            {webglSupported === true && !reducedMotion ? (
               <WebGLBoundary fallback={<SvgTreeFallback />}>
                 <LivingTreeScene
                   elapsedRef={elapsedRef}
@@ -179,7 +206,7 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
                 initial={{ opacity: 0, y: 12, scale: 0.97 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reducedMotion ? 0 : 0.7, ease: [0.22, 1, 0.36, 1] }}
                 className="relative z-10 flex flex-col items-center px-6 text-center"
               >
                 <CodeCityLogo size="lg" />
@@ -204,7 +231,7 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
             <motion.div
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ duration: 4.3, ease: 'linear' }}
+              transition={{ duration: reducedMotion ? 0 : 4.3, ease: 'linear' }}
               style={{ transformOrigin: 'left' }}
               className="h-full bg-[#34C785]/70"
             />

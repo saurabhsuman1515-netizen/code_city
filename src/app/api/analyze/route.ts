@@ -81,6 +81,59 @@ export async function POST(req: NextRequest) {
     // Continue with unauthenticated/server token scan for public repositories
   }
 
+  const streamProgress = req.headers.get('accept')?.includes('text/event-stream');
+  if (streamProgress) {
+    const encoder = new TextEncoder();
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const send = (event: string, data: unknown) => {
+          if (cancelled) return;
+          controller.enqueue(
+            encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+          );
+        };
+
+        void analyzeGitHubRepository({
+          owner: repoRef.owner,
+          repo: repoRef.repo,
+          token: oauthToken,
+          weights: parsed.data.weights,
+          onProgress: (stage) => send('progress', { stage }),
+        })
+          .then((analysis) => send('complete', analysis))
+          .catch((err: unknown) => {
+            if (err instanceof GitHubApiError) {
+              send('error', {
+                error: err.message,
+                code: err.code,
+                status: err.status,
+                resetAt: err.resetAt,
+              });
+              return;
+            }
+            send('error', {
+              error: 'Unexpected error while analyzing the repository.',
+              status: 500,
+            });
+          })
+          .finally(() => {
+            if (!cancelled) controller.close();
+          });
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream; charset=utf-8',
+        'Cache-Control': 'private, no-store',
+      },
+    });
+  }
+
   try {
     const analysis = await analyzeGitHubRepository({
       owner: repoRef.owner,

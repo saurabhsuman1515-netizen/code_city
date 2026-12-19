@@ -54,10 +54,10 @@ export function riskColor(level: RiskLevel): string {
     case 'high':
       return '#D4743B';
     case 'critical':
-      return '#C94A4A';
+      return '#E06C6C';
     case 'insufficient':
     default:
-      return '#5A6660';
+      return '#8FA395';
   }
 }
 
@@ -78,11 +78,11 @@ export function riskLabel(level: RiskLevel): string {
 }
 
 export function healthColor(health: number | null): string {
-  if (health === null) return '#5A6660';
+  if (health === null) return '#8FA395';
   if (health >= 72) return '#2BA870';
   if (health >= 50) return '#C9A441';
   if (health >= 32) return '#D4743B';
-  return '#C94A4A';
+  return '#E06C6C';
 }
 
 export function healthLabel(health: number | null): string {

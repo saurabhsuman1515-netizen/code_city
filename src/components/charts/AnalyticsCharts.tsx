@@ -31,8 +31,8 @@ export function AnalyticsCharts({ analysis }: { analysis: CityAnalysis }) {
     { name: 'Healthy', value: analysis.summary.healthyFiles, color: '#2BA870' },
     { name: 'Moderate', value: analysis.summary.moderateFiles, color: '#C9A441' },
     { name: 'High', value: analysis.summary.highRiskFiles, color: '#D4743B' },
-    { name: 'Critical', value: analysis.summary.criticalFiles, color: '#C94A4A' },
-    { name: 'Unscored', value: analysis.summary.insufficientDataFiles, color: '#5A6660' },
+    { name: 'Critical', value: analysis.summary.criticalFiles, color: '#E06C6C' },
+    { name: 'Unscored', value: analysis.summary.insufficientDataFiles, color: '#8FA395' },
   ].filter((x) => x.value > 0);
 
   const districtData = [...analysis.districts]

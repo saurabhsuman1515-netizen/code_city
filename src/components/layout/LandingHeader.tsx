@@ -50,6 +50,8 @@ export function LandingHeader() {
         <button
           type="button"
           onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls="landing-mobile-navigation"
           className="rounded-md p-2 text-[#9BAE9F] hover:text-white md:hidden"
           aria-label="Toggle navigation menu"
         >
@@ -57,8 +59,11 @@ export function LandingHeader() {
         </button>
       </div>
 
-      {open && (
-        <div className="border-t border-white/[0.07] bg-[#0B110E] px-5 py-4 md:hidden">
+      <div
+        id="landing-mobile-navigation"
+        hidden={!open}
+        className="border-t border-white/[0.07] bg-[#0B110E] px-5 py-4 md:hidden"
+      >
           <div className="flex flex-col gap-3 text-sm text-[#CFE0D5]">
             <a href="#how-it-works" onClick={() => setOpen(false)}>How it works</a>
             <a href="#capabilities" onClick={() => setOpen(false)}>Capabilities</a>
@@ -77,8 +82,7 @@ export function LandingHeader() {
               </Link>
             </div>
           </div>
-        </div>
-      )}
+      </div>
     </header>
   );
 }

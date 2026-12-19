@@ -1,23 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import {
   ArrowRight,
+  Building2,
   ChevronDown,
   GitBranch,
+  Github,
   Layers,
+  Lightbulb,
   Play,
+  ScanLine,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
+import Image from 'next/image';
 import { IntroExperience } from '@/components/intro/IntroExperience';
 import { LandingHeader } from '@/components/layout/LandingHeader';
 import { LandingFooter } from '@/components/layout/LandingFooter';
 import { WebGLBoundary, useWebGLSupport } from '@/components/ui/WebGLBoundary';
+import { normalizeGitHubRepoInput } from '@/lib/utils';
 
 const HeroEcosystemScene = dynamic(
   () => import('@/components/city/HeroEcosystemScene').then((m) => m.HeroEcosystemScene),
@@ -31,33 +37,129 @@ const FAQS = [
   },
   {
     q: 'What does a high risk score actually mean?',
-    a: 'It indicates elevated potential technical debt based on normalized complexity, code churn, module size, bug-fix commit history, and dependency coupling. It never claims a file definitely contains bugs.',
+    a: 'A risk score runs from 0 to 100 and combines five signals: complexity (30%), churn (25%), size (20%), bug-fix history (15%), and dependency coupling (10%). Higher scores mean a module is more likely to cause maintenance trouble; they do not mean the code is broken or definitely contains a bug. When important signals are unavailable, CodeCity reports “Insufficient Data” instead of presenting a fabricated score.',
   },
   {
     q: 'Are private repositories kept secure?',
-    a: 'Private repository scans require authenticated GitHub OAuth with server-side session tokens. Private analysis results are never persisted in browser localStorage or public service-worker caches.',
+    a: 'Private scans require GitHub OAuth with the `read:user` and `repo` scopes; `repo` grants broad access to your repositories. Source files are fetched on the server for analysis and are never persisted. The resulting repository metadata and metrics are returned for your active browser session, but private analyses are excluded from localStorage and the offline/service-worker cache. Supabase Auth keeps the sign-in session (including the provider token) in its configured browser storage/cookies; CodeCity does not put source files in that session.',
   },
   {
     q: 'What happens if the AI API is unavailable?',
-    a: 'The core 3D city, technical debt scoring, analytics charts, and reports continue working fully. The AI City Architect gracefully falls back to a deterministic evidence-based synthesizer using only measured metrics.',
+    a: 'The deterministic local analysis engine takes over. It answers from the measured scan metrics already available in the city; the 3D view, risk scores, analytics, and reports continue to work without the AI API.',
   },
 ];
+
+const SCORING_WEIGHTS = [
+  { label: 'Complexity', pct: 30, color: '#34C785' },
+  { label: 'Churn', pct: 25, color: '#4BA6A8' },
+  { label: 'Size', pct: 20, color: '#7AA689' },
+  { label: 'Bug-fix history', pct: 15, color: '#D4743B' },
+  { label: 'Dependency coupling', pct: 10, color: '#D4A853' },
+];
+
+function WaitlistForm({ plan }: { plan: 'pro' | 'team' }) {
+  const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setMessage('');
+    setSuccess(false);
+    try {
+      const response = await fetch('/api/waitlist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, plan }),
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        setMessage(data.error || 'Could not join the waitlist. Please try again later.');
+        return;
+      }
+      setSuccess(true);
+      setEmail('');
+      setMessage(`You're on the ${plan === 'pro' ? 'Pro' : 'Team'} waitlist. Thanks for your interest.`);
+    } catch {
+      setMessage('We could not reach the waitlist service. Please try again later.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-8 space-y-2.5">
+      <label htmlFor={`waitlist-${plan}`} className="sr-only">
+        Email address for the {plan === 'pro' ? 'Pro' : 'Team'} waitlist
+      </label>
+      <input
+        id={`waitlist-${plan}`}
+        type="email"
+        autoComplete="email"
+        required
+        maxLength={254}
+        value={email}
+        onChange={(event) => setEmail(event.target.value)}
+        placeholder="you@company.com"
+        className="w-full rounded-md border border-white/15 bg-[#060A08] px-3 py-2.5 text-sm text-[#F3F7F4] placeholder-[#8FA395] focus:outline-none"
+      />
+      <button
+        type="submit"
+        disabled={submitting}
+        className="w-full rounded-md bg-[#1F9D68] px-4 py-2.5 text-sm font-medium text-[#060A08] transition hover:bg-[#34C785] disabled:cursor-wait disabled:opacity-60"
+      >
+        {submitting ? 'Joining…' : 'Join waitlist'}
+      </button>
+      {message && (
+        <p
+          role={success ? 'status' : 'alert'}
+          className={`text-xs leading-relaxed ${success ? 'text-[#9BE6BA]' : 'text-[#F0B5B5]'}`}
+        >
+          {message}
+        </p>
+      )}
+    </form>
+  );
+}
 
 export default function LandingPage() {
   const router = useRouter();
   const [repoInput, setRepoInput] = useState('');
+  const [repoInputError, setRepoInputError] = useState('');
   const [replayIntro, setReplayIntro] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [isMobile, setIsMobile] = useState(false);
+  const [heroInteracting, setHeroInteracting] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const webglSupported = useWebGLSupport();
+
+  useEffect(() => {
+    const mobileQuery = window.matchMedia('(max-width: 767px)');
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreferences = () => {
+      setIsMobile(mobileQuery.matches);
+      setReducedMotion(motionQuery.matches);
+    };
+    updatePreferences();
+    mobileQuery.addEventListener('change', updatePreferences);
+    motionQuery.addEventListener('change', updatePreferences);
+    return () => {
+      mobileQuery.removeEventListener('change', updatePreferences);
+      motionQuery.removeEventListener('change', updatePreferences);
+    };
+  }, []);
 
   const handleQuickAnalyze = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = repoInput.trim();
-    if (!cleaned) {
-      router.push('/analyze');
+    const repositoryUrl = normalizeGitHubRepoInput(repoInput);
+    if (!repositoryUrl) {
+      setRepoInputError('Enter a GitHub repository URL, such as github.com/facebook/react.');
       return;
     }
-    router.push(`/analyze?repo=${encodeURIComponent(cleaned)}`);
+    setRepoInputError('');
+    router.push(`/analyze?repo=${encodeURIComponent(repositoryUrl)}`);
   };
 
   return (
@@ -81,9 +183,9 @@ export default function LandingPage() {
 
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:py-24">
             <motion.div
-              initial={{ opacity: 0, y: 14 }}
+              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: reducedMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-6"
             >
               <div className="inline-flex items-center gap-2 border-l-2 border-[#34C785] pl-3 text-xs tracking-[0.08em] text-[#9BAE9F] uppercase">
@@ -125,29 +227,42 @@ export default function LandingPage() {
                 <div className="relative flex-1">
                   <GitBranch className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#637569]" />
                   <input
+                    id="landing-repo-url"
                     type="text"
                     value={repoInput}
-                    onChange={(e) => setRepoInput(e.target.value)}
+                    onChange={(e) => {
+                      setRepoInput(e.target.value);
+                      setRepoInputError('');
+                    }}
                     placeholder="github.com/facebook/react"
                     aria-label="GitHub repository URL"
+                    aria-invalid={Boolean(repoInputError)}
+                    aria-describedby={repoInputError ? 'landing-repo-error' : undefined}
                     className="w-full rounded-md border border-white/12 bg-[#0B110E] py-2.5 pl-10 pr-3 font-mono text-xs text-[#F3F7F4] placeholder-[#5D7063] focus:border-[#1F9D68]/70 focus:outline-none"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="rounded-md border border-[#1F9D68]/40 bg-[#0D2117] px-4 py-2.5 text-xs font-medium text-[#B9ECD2] transition hover:bg-[#133223]"
+                  className="inline-flex items-center justify-center gap-2 rounded-md bg-[#1F9D68] px-4 py-2.5 text-xs font-medium text-[#060A08] transition hover:bg-[#34C785]"
                 >
-                  Scan Repository
+                  Analyze
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </button>
-              </form>
-
-              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6E8274]">
                 <Link
                   href="/city/demo--living-arch"
-                  className="underline decoration-white/20 underline-offset-4 transition hover:text-[#CFE0D5]"
+                  className="inline-flex items-center justify-center rounded-md border border-white/15 px-4 py-2.5 text-xs font-medium text-[#DCE9E0] transition hover:border-[#34C785]/45 hover:text-white"
                 >
-                  Open sample 3D city
+                  Try sample city
                 </Link>
+              </form>
+
+              {repoInputError && (
+                <p id="landing-repo-error" role="alert" className="mt-2 text-xs text-[#F0B5B5]">
+                  {repoInputError}
+                </p>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6E8274]">
                 <button
                   type="button"
                   onClick={() => setReplayIntro((n) => n + 1)}
@@ -161,18 +276,51 @@ export default function LandingPage() {
 
             {/* Right visual: living 3D tree-to-city sculpture */}
             <div className="lg:col-span-6">
-              <div className="relative h-[380px] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#080D0A] sm:h-[460px]">
+              <div
+                className="relative h-[380px] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#080D0A] sm:h-[460px]"
+                role="group"
+                aria-label="Interactive preview of a code city with emerald, terracotta, and cyan districts, dependency roads, and varied building heights"
+              >
+                <Image
+                  src="/city-preview.svg"
+                  alt=""
+                  fill
+                  priority
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-cover"
+                />
                 <WebGLBoundary
                   fallback={
-                    <div className="flex h-full items-center justify-center p-8 text-center text-xs text-[#7E9284]">
-                      Interactive 3D city preview requires WebGL. Open the workspace to view the structured repository map.
-                    </div>
+                    <p className="sr-only">
+                      Interactive 3D preview is unavailable in this browser; the static city illustration is shown instead.
+                    </p>
                   }
                 >
-                  {webglSupported === true && <HeroEcosystemScene />}
+                  {webglSupported === true && (
+                    <HeroEcosystemScene
+                      isMobile={isMobile}
+                      mobileInteracting={heroInteracting}
+                      reducedMotion={reducedMotion}
+                    />
+                  )}
                 </WebGLBoundary>
+                {isMobile && webglSupported !== false && (
+                  <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setHeroInteracting((active) => !active)}
+                      aria-pressed={heroInteracting}
+                      className="rounded-md border border-white/20 bg-[#080E0B]/95 px-3 py-2 text-xs font-medium text-[#DCE9E0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#34C785]"
+                    >
+                      {heroInteracting ? 'Done' : 'Tap to orbit'}
+                    </button>
+                    <span className="rounded bg-[#080E0B]/90 px-2 py-1 text-[10px] text-[#CFE0D5]">
+                      {heroInteracting ? 'Drag to rotate' : 'Swipe to scroll'}
+                    </span>
+                  </div>
+                )}
                 <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-center justify-between text-[11px] text-[#7E9284]">
-                  <span>Drag to orbit · Living ecosystem preview</span>
+                  <span>Living ecosystem preview</span>
                   <span className="font-mono text-[#D4A853]">5 districts · 31 nodes</span>
                 </div>
               </div>
@@ -195,6 +343,31 @@ export default function LandingPage() {
                 Read your repository&apos;s health at a glance before opening a single file.
               </p>
             </div>
+
+            <ol className="mt-10 grid grid-cols-1 gap-4 border-y border-white/[0.08] py-6 sm:grid-cols-3">
+              {[
+                { label: 'Paste URL', Icon: ScanLine },
+                { label: 'City is generated', Icon: Building2 },
+                { label: 'Get insights', Icon: Lightbulb },
+              ].map(({ label, Icon }, index) => (
+                <li key={label} className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#1F9D68]/35 bg-[#0D2117]">
+                    <Icon className="h-4 w-4 text-[#34C785]" aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block font-mono text-[10px] uppercase tracking-wider text-[#8FA395]">
+                      Step 0{index + 1}
+                    </span>
+                    <span className="mt-0.5 block text-sm font-medium text-[#F3F7F4]">
+                      {label}
+                    </span>
+                  </span>
+                  {index < 2 && (
+                    <ArrowRight className="ml-auto hidden h-4 w-4 text-[#4BA6A8] sm:block" aria-hidden="true" />
+                  )}
+                </li>
+              ))}
+            </ol>
 
             <div className="mt-12 grid grid-cols-1 gap-x-10 gap-y-8 border-t border-white/[0.08] pt-10 sm:grid-cols-2 lg:grid-cols-4">
               {[
@@ -259,27 +432,31 @@ export default function LandingPage() {
                 When source data is unavailable, CodeCity explicitly reports Insufficient Data.
               </p>
 
-              <div className="mt-8 space-y-3.5">
-                {[
-                  { label: 'Code Complexity & Nesting', pct: 30, color: '#34C785' },
-                  { label: 'Recent Commit Churn', pct: 25, color: '#4BA6A8' },
-                  { label: 'Module Size (LOC)', pct: 20, color: '#7AA689' },
-                  { label: 'Bug-Fix Change History', pct: 15, color: '#D4743B' },
-                  { label: 'Dependency Coupling', pct: 10, color: '#D4A853' },
-                ].map((row) => (
-                  <div key={row.label}>
-                    <div className="mb-1 flex justify-between text-xs">
-                      <span className="text-[#CFE0D5]">{row.label}</span>
-                      <span className="font-mono tabular-nums text-[#8FA395]">{row.pct}%</span>
-                    </div>
-                    <div className="h-1.5 w-full bg-white/[0.06]">
-                      <div
-                        className="h-full"
-                        style={{ width: `${row.pct * 2.5}%`, backgroundColor: row.color }}
-                      />
-                    </div>
-                  </div>
-                ))}
+              <div className="mt-8">
+                <div
+                  className="flex h-3 w-full overflow-hidden rounded-full bg-white/[0.06]"
+                  role="img"
+                  aria-label="Scoring weights: complexity 30 percent, churn 25 percent, size 20 percent, bug-fix history 15 percent, dependency coupling 10 percent"
+                >
+                  {SCORING_WEIGHTS.map((weight) => (
+                    <span
+                      key={weight.label}
+                      title={`${weight.label}: ${weight.pct}%`}
+                      style={{ width: `${weight.pct}%`, backgroundColor: weight.color }}
+                    />
+                  ))}
+                </div>
+                <ul className="mt-4 space-y-2.5">
+                  {SCORING_WEIGHTS.map((weight) => (
+                    <li key={weight.label} className="flex items-center justify-between text-xs">
+                      <span className="inline-flex items-center gap-2 text-[#CFE0D5]">
+                        <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: weight.color }} />
+                        {weight.label}
+                      </span>
+                      <span className="font-mono tabular-nums text-[#8FA395]">{weight.pct}%</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
@@ -405,8 +582,6 @@ export default function LandingPage() {
                     'Weighted health & risk scoring',
                     'Offline PWA app shell',
                   ],
-                  cta: 'Start Exploring',
-                  href: '/analyze',
                   highlight: false,
                 },
                 {
@@ -419,8 +594,6 @@ export default function LandingPage() {
                     'Printable & PDF codebase reports',
                     'Historical snapshot comparisons',
                   ],
-                  cta: 'Configure in Settings',
-                  href: '/settings',
                   highlight: true,
                 },
                 {
@@ -433,8 +606,6 @@ export default function LandingPage() {
                     'Cross-repo technical debt reports',
                     'Dedicated Supabase RLS workspace',
                   ],
-                  cta: 'View Workspace',
-                  href: '/dashboard',
                   highlight: false,
                 },
               ].map((tier) => (
@@ -465,19 +636,46 @@ export default function LandingPage() {
                       ))}
                     </ul>
                   </div>
-                  <Link
-                    href={tier.href}
-                    className={`mt-8 block rounded-md px-4 py-2.5 text-center text-xs font-medium transition ${
-                      tier.highlight
-                        ? 'bg-[#1F9D68] text-[#060A08] hover:bg-[#34C785]'
-                        : 'border border-white/12 text-[#DCE9E0] hover:border-white/25'
-                    }`}
-                  >
-                    {tier.cta}
-                  </Link>
+                  {tier.name === 'Free' ? (
+                    <Link
+                      href="/analyze"
+                      className="mt-8 block rounded-md border border-white/15 px-4 py-2.5 text-center text-xs font-medium text-[#DCE9E0] transition hover:border-white/30"
+                    >
+                      Start Exploring
+                    </Link>
+                  ) : (
+                    <WaitlistForm plan={tier.name === 'Pro' ? 'pro' : 'team'} />
+                  )}
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="border-b border-white/[0.07] py-16 lg:py-20" aria-labelledby="origin-title">
+          <div className="mx-auto flex max-w-7xl flex-col gap-6 px-5 sm:px-8 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#D4A853]">
+                Why I built this
+              </p>
+              <h2 id="origin-title" className="mt-3 font-display text-3xl font-semibold text-[#F3F7F4]">
+                Architecture should be something a team can see.
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#9BAE9F]">
+                CodeCity started as a way to make the shape and change history of a codebase
+                easier to discuss together — turning folders, files, risk signals, and
+                dependencies into a shared map rather than another wall of numbers.
+              </p>
+            </div>
+            <a
+              href="https://github.com/saurabhsuman1515-netizen/code_city"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-fit items-center gap-2 rounded-md border border-white/15 px-4 py-2.5 text-sm text-[#DCE9E0] transition hover:border-[#34C785]/45 hover:text-white"
+            >
+              <Github className="h-4 w-4" aria-hidden="true" />
+              View on GitHub
+            </a>
           </div>
         </section>
 
@@ -495,20 +693,30 @@ export default function LandingPage() {
                     <button
                       type="button"
                       onClick={() => setOpenFaq(isOpen ? null : idx)}
+                      id={`faq-question-${idx}`}
+                      aria-expanded={isOpen}
+                      aria-controls={`faq-answer-${idx}`}
                       className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium text-[#E7F0EA] transition hover:text-white"
                     >
                       <span>{item.q}</span>
                       <ChevronDown
+                        aria-hidden="true"
                         className={`h-4 w-4 shrink-0 text-[#7E9284] transition-transform ${
                           isOpen ? 'rotate-180' : ''
                         }`}
                       />
                     </button>
-                    {isOpen && (
-                      <p className="pb-4 text-sm leading-relaxed text-[#8FA395]">
+                    <div
+                        id={`faq-answer-${idx}`}
+                        role="region"
+                        aria-labelledby={`faq-question-${idx}`}
+                        hidden={!isOpen}
+                        className="pb-4 text-sm leading-relaxed text-[#9BAE9F]"
+                    >
+                        <p>
                         {item.a}
-                      </p>
-                    )}
+                        </p>
+                    </div>
                   </div>
                 );
               })}

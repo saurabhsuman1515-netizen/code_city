@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ interface MiniBuilding {
   goldTop?: boolean;
 }
 
-function TreeCitySculpture() {
+function TreeCitySculpture({ reducedMotion }: { reducedMotion: boolean }) {
   const groupRef = useRef<THREE.Group>(null);
   const pulseRef = useRef<THREE.Mesh>(null);
 
@@ -74,10 +74,10 @@ function TreeCitySculpture() {
   }, []);
 
   useFrame((state, delta) => {
-    if (groupRef.current) {
+    if (!reducedMotion && groupRef.current) {
       groupRef.current.rotation.y += delta * 0.07;
     }
-    if (pulseRef.current) {
+    if (!reducedMotion && pulseRef.current) {
       const s = 1 + Math.sin(state.clock.elapsedTime * 1.4) * 0.05;
       pulseRef.current.scale.set(s, s, 1);
     }
@@ -147,21 +147,38 @@ function TreeCitySculpture() {
   );
 }
 
-export function HeroEcosystemScene() {
+export function HeroEcosystemScene({
+  isMobile = false,
+  mobileInteracting = false,
+  reducedMotion = false,
+}: {
+  isMobile?: boolean;
+  mobileInteracting?: boolean;
+  reducedMotion?: boolean;
+}) {
+  const [pixelRatio, setPixelRatio] = useState(1);
+
+  useEffect(() => {
+    setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.75));
+  }, [isMobile]);
+
   return (
     <Canvas
-      dpr={[1, 1.75]}
+      dpr={pixelRatio}
       camera={{ position: [6.8, 5.4, 7.2], fov: 36 }}
       gl={{ antialias: true, alpha: true }}
       shadows
       className="h-full w-full"
+      style={{ touchAction: isMobile && mobileInteracting ? 'none' : 'pan-y' }}
+      aria-hidden="true"
     >
       <ambientLight intensity={0.42} color="#B8D4C5" />
       <directionalLight position={[6, 10, 5]} intensity={1.35} color="#EEF6F1" castShadow />
       <pointLight position={[-4, 4, -3]} intensity={1.4} color="#34C785" distance={14} />
       <pointLight position={[4, 3, 4]} intensity={0.8} color="#D4A853" distance={12} />
-      <TreeCitySculpture />
+      <TreeCitySculpture reducedMotion={reducedMotion} />
       <OrbitControls
+        enableRotate={!isMobile || mobileInteracting}
         enableZoom={false}
         enablePan={false}
         minPolarAngle={Math.PI / 4}

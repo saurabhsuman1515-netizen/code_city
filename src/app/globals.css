@@ -33,13 +33,46 @@
   --risk-healthy: #2ba870;
   --risk-moderate: #c9a441;
   --risk-high: #d4743b;
-  --risk-critical: #c94a4a;
-  --risk-unknown: #5a6660;
+  --risk-critical: #e06c6c;
+  --risk-unknown: #8fa395;
 }
 
 * {
   box-sizing: border-box;
   border-color: var(--border-subtle);
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid #66DDA3;
+  outline-offset: 3px;
+}
+
+[class~="text-[#637569]"],
+[class~="text-[#6E8274]"],
+[class~="text-[#708577]"],
+[class~="text-[#5F7366]"],
+[class~="text-[#5D7063]"],
+[class~="text-[#56685B]"],
+[class~="text-[#5A6F61]"],
+[class~="text-[#5E7365]"],
+[class~="text-[#5A6660]"],
+[class~="text-[#6B8072]"] {
+  color: #8FA395 !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #8FA395 !important;
+  opacity: 1;
 }
 
 html,

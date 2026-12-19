@@ -320,16 +320,18 @@ export interface AnalyzeRepositoryOptions {
   repo: string;
   token?: string;
   weights?: Partial<RiskWeights>;
+  onProgress?: (stage: 'connecting' | 'tree' | 'sampling' | 'scoring' | 'city') => void;
 }
 
 export async function analyzeGitHubRepository(
   options: AnalyzeRepositoryOptions
 ): Promise<CityAnalysis> {
-  const { owner, repo, token } = options;
+  const { owner, repo, token, onProgress } = options;
   const weights = normalizeWeights(options.weights ?? DEFAULT_RISK_WEIGHTS);
   const warnings: string[] = [];
 
   // 1. Repository metadata
+  onProgress?.('connecting');
   const { data: repoData, remaining } = await githubFetchJson<GitHubRepoResponse>(
     `/repos/${owner}/${repo}`,
     { token }
@@ -344,6 +346,7 @@ export async function analyzeGitHubRepository(
   }
 
   // 2. Fetch full git tree (recursive)
+  onProgress?.('tree');
   const { data: treeData } = await githubFetchJson<GitHubTreeResponse>(
     `/repos/${owner}/${repo}/git/trees/${encodeURIComponent(repoData.default_branch)}?recursive=1`,
     { token }
@@ -371,6 +374,7 @@ export async function analyzeGitHubRepository(
   });
 
   const selectedBlobs = prioritizedBlobs.slice(0, MAX_BUILDINGS);
+  onProgress?.('sampling');
   if (allBlobs.length > MAX_BUILDINGS) {
     warnings.push(
       `Showing the ${MAX_BUILDINGS} most significant files out of ${allBlobs.length} analyzable files to keep 3D navigation fluid.`
@@ -536,6 +540,7 @@ export async function analyzeGitHubRepository(
   );
 
   // 6. Score every building and group by district
+  onProgress?.('scoring');
   const districtGroups = new Map<
     string,
     { id: string; name: string; path: string; buildings: CityBuilding[] }
@@ -678,6 +683,7 @@ export async function analyzeGitHubRepository(
   });
 
   // 7. Deterministic 3D layout
+  onProgress?.('city');
   const { districts, buildings } = layoutCity(Array.from(districtGroups.values()));
 
   // 8. Aggregate language slices

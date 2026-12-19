@@ -23,9 +23,32 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'CodeCity — Every Codebase Has a Living Story',
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://codecity-wheat.vercel.app'),
+  title: {
+    default: 'CodeCity — Every Codebase Has a Living Story',
+    template: '%s | CodeCity',
+  },
   description:
     'Explore your software architecture as a living 3D ecosystem. Discover technical debt, understand dependencies, and identify risky code visually.',
+  alternates: {
+    canonical: '/',
+  },
+  openGraph: {
+    type: 'website',
+    siteName: 'CodeCity',
+    title: 'CodeCity — Every Codebase Has a Living Story',
+    description:
+      'Turn a GitHub repository into an interactive 3D city. Explore architecture, risk signals, and dependencies.',
+    url: '/',
+    images: [{ url: '/opengraph-image', width: 1200, height: 630, alt: 'CodeCity 3D code city' }],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'CodeCity — Every Codebase Has a Living Story',
+    description:
+      'Turn a GitHub repository into an interactive 3D city. Explore architecture, risk signals, and dependencies.',
+    images: ['/opengraph-image'],
+  },
   applicationName: 'CodeCity',
   manifest: '/manifest.json',
   appleWebApp: {
@@ -35,6 +58,7 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
+      { url: '/icons/icon-512.svg', type: 'image/svg+xml' },
       { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
       { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
     ],

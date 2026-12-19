@@ -4,6 +4,7 @@ CodeCity transforms real GitHub repositories into interactive 3D living cities, 
 
 ## Features
 
+- **Accessible landing and scan experience**: Validated GitHub URL entry, a static 3D city poster while WebGL loads, keyboard-operable FAQ accordions, real scan-stage progress, sample repositories, and a collapsible city legend with a keyboard-accessible file list.
 - **Signature ~4s 3D Opening Experience**: Procedural living tree with tapered branches, instanced emerald/gold leaves, and 7 individually animated butterflies flying along curved Bézier trajectories to perch on branches, gliding into the interface via smooth camera dolly (`sessionStorage` gated, Skip button, `prefers-reduced-motion`, mobile-simplified mode, and WebGL SVG fallback).
 - **Real GitHub Integration**: Scans public GitHub repositories via `/api/analyze` using the GitHub REST API — fetches metadata, recursive tree, sampled source files, and recent commit diffs. Handles invalid URLs, rate limits, large repositories, empty repos, and private repository authorization errors.
 - **Static Analysis & Weighted Debt Scoring**: Computes LOC, estimated cyclomatic complexity, nesting depth, function length, duplication signal, commit churn, bug-fix commit frequency, and relative import dependencies. Normalized configurable weights default to: `30% Complexity + 25% Churn + 20% Size + 15% Bug History + 10% Dependencies`. Reports `Insufficient Data` whenever data is missing.
@@ -13,6 +14,12 @@ CodeCity transforms real GitHub repositories into interactive 3D living cities, 
 - **Exportable Reports**: Branded architectural report with one-click PDF export (`window.print()` print stylesheet) and JSON download.
 - **Progressive Web App (PWA)**: Valid `manifest.json`, custom PNG icons (`192`, `512`, `apple-touch-icon`), service worker (`public/sw.js`) caching only the app shell/static assets (never private API responses), offline indicator + `/offline` page, `beforeinstallprompt` install button, and iOS Add to Home Screen instructions.
 - **Auth & Database Ready**: Supabase Auth (GitHub OAuth + email/password) and PostgreSQL schema with Row Level Security (`supabase/schema.sql`), gracefully falling back to local browser metadata storage when unconfigured.
+
+## Repository privacy and waitlist setup
+
+Private scans require GitHub OAuth with the `read:user` and `repo` scopes. The `repo` scope grants broad repository access. Source files are fetched and analyzed transiently on the server and are not persisted. Private analysis results are kept in application memory for the active page session so navigation works, then are lost on refresh; they are not saved to localStorage or the offline/service-worker cache. Supabase Auth manages its sign-in session and provider token in its configured browser storage/cookies.
+
+To enable Pro and Team email capture, configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, then run `supabase/schema.sql` in the Supabase SQL Editor. The waitlist table accepts email and plan inserts only; it does not expose a public read policy. Without this configuration, waitlist submissions are not saved.
 
 ## Project Structure
 

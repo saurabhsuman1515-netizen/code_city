@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900" viewBox="0 0 1200 900" fill="none">
+  <defs>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(550 0 0 380 620 430)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#123826"/>
+      <stop offset="1" stop-color="#060A08"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="225" x2="980" y1="710" y2="710" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0E3B28"/>
+      <stop offset=".52" stop-color="#0D2117"/>
+      <stop offset="1" stop-color="#102426"/>
+    </linearGradient>
+    <linearGradient id="tower" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#34C785"/>
+      <stop offset="1" stop-color="#176946"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="900" fill="url(#glow)"/>
+  <ellipse cx="620" cy="712" fill="url(#ground)" fill-opacity=".72" rx="434" ry="104"/>
+  <ellipse cx="620" cy="712" stroke="#1F9D68" stroke-opacity=".46" stroke-width="2" rx="434" ry="104"/>
+  <g stroke="#4BA6A8" stroke-linecap="round" stroke-opacity=".74" stroke-width="7">
+    <path d="m326 670 173-118 190 26 185-121"/>
+    <path d="m499 552 65-181 130 207 118-121"/>
+    <path d="m689 578 143 96 114-153"/>
+  </g>
+  <g stroke="#1F9D68" stroke-linecap="round" stroke-opacity=".72" stroke-width="5">
+    <path d="m326 670 64-127 109 9"/>
+    <path d="m564 371 9-181 121 187"/>
+  </g>
+  <g>
+    <path fill="#0C1410" d="M288 691h152v41H288z"/>
+    <path fill="#13251B" d="M316 574h95v117h-95z"/>
+    <path fill="#1F9D68" d="M316 574h95v13h-95z"/>
+    <path fill="#080D0A" d="m316 574 32-27h95l-32 27h-95z"/>
+    <path fill="#0B110E" d="M443 678h145v54H443z"/>
+    <path fill="#173B29" d="M478 496h78v182h-78z"/>
+    <path fill="url(#tower)" d="M478 496h78v14h-78z"/>
+    <path fill="#0B110E" d="m478 496 28-25h78l-28 25h-78z"/>
+    <path fill="#151A13" d="M574 690h170v42H574z"/>
+    <path fill="#243F2E" d="M599 407h112v283H599z"/>
+    <path fill="#D4743B" d="M599 407h112v15H599z"/>
+    <path fill="#101914" d="m599 407 32-30h112l-32 30H599z"/>
+    <path fill="#0B110E" d="M738 679h169v53H738z"/>
+    <path fill="#124238" d="M779 526h94v153h-94z"/>
+    <path fill="#4BA6A8" d="M779 526h94v14h-94z"/>
+    <path fill="#0A1615" d="m779 526 30-26h94l-30 26h-94z"/>
+    <path fill="#0B110E" d="M893 690h116v42H893z"/>
+    <path fill="#174735" d="M921 581h66v109h-66z"/>
+    <path fill="#34C785" d="M921 581h66v12h-66z"/>
+  </g>
+  <g fill="#D4A853">
+    <path d="M538 465h42v8h-42z"/>
+    <path d="M659 371h54v9h-54z"/>
+    <path d="M800 490h45v8h-45z"/>
+  </g>
+  <g fill="#CFE0D5" fill-opacity=".65" font-family="ui-monospace,monospace" font-size="17">
+    <text x="298" y="766">AUTH</text>
+    <text x="507" y="766">CORE</text>
+    <text x="630" y="766">DATA</text>
+    <text x="809" y="766">API</text>
+  </g>
+  <g fill="#34C785" fill-opacity=".7">
+    <circle cx="266" cy="281" r="4"/>
+    <circle cx="952" cy="303" r="5"/>
+    <circle cx="848" cy="223" r="3"/>
+    <circle cx="400" cy="336" r="3"/>
+    <circle cx="1039" cy="462" r="4"/>
+  </g>
+</svg>

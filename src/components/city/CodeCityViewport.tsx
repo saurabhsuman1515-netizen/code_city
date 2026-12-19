@@ -296,8 +296,14 @@ function CitySceneContent({
   onSelectBuilding,
   onSelectDistrict,
   onHoverChange,
+  isMobile,
+  mobileInteracting,
   resetTrigger = 0,
-}: CodeCityViewportProps & { onHoverChange: (b: CityBuilding | null) => void }) {
+}: CodeCityViewportProps & {
+  onHoverChange: (b: CityBuilding | null) => void;
+  isMobile: boolean;
+  mobileInteracting: boolean;
+}) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -425,6 +431,9 @@ function CitySceneContent({
         ref={controlsRef}
         enableDamping
         dampingFactor={0.06}
+        enableRotate={!isMobile || mobileInteracting}
+        enableZoom={!isMobile || mobileInteracting}
+        enablePan={!isMobile || mobileInteracting}
         maxPolarAngle={Math.PI / 2.08}
         minDistance={6}
         maxDistance={cityBounds.span * 2.2 + 18}
@@ -486,7 +495,21 @@ function CityListFallback({
 
 export function CodeCityViewport(props: CodeCityViewportProps) {
   const [hovered, setHovered] = useState<CityBuilding | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+  const [mobileInteracting, setMobileInteracting] = useState(false);
+  const [pixelRatio, setPixelRatio] = useState(1);
   const webglSupported = useWebGLSupport();
+
+  useEffect(() => {
+    const updateDeviceSettings = () => {
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      setIsMobile(mobile);
+      setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.75));
+    };
+    updateDeviceSettings();
+    window.addEventListener('resize', updateDeviceSettings);
+    return () => window.removeEventListener('resize', updateDeviceSettings);
+  }, []);
 
   if (webglSupported === false) {
     return (
@@ -498,7 +521,18 @@ export function CodeCityViewport(props: CodeCityViewportProps) {
   }
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-[#060A08]">
+    <div
+      className="relative h-full w-full overflow-hidden bg-[#060A08]"
+      role="region"
+      aria-label={`Interactive 3D city for ${props.analysis.repository.fullName}`}
+      aria-describedby="city-viewport-summary"
+    >
+      <p id="city-viewport-summary" className="sr-only">
+        The city contains {props.analysis.districts.length} districts and {props.analysis.buildings.length} file buildings.
+        Building height represents lines of code. Building color represents risk; gold crowns mark important hubs;
+        cyan roads cross district boundaries and emerald roads show local dependencies. Use the building list to
+        navigate files without a pointer.
+      </p>
       <WebGLBoundary
         fallback={
           <CityListFallback
@@ -509,16 +543,60 @@ export function CodeCityViewport(props: CodeCityViewportProps) {
       >
         {webglSupported === true && (
           <Canvas
-            dpr={[1, 1.75]}
+            dpr={pixelRatio}
             camera={{ position: [28, 22, 32], fov: 42, near: 0.2, far: 300 }}
             shadows
             gl={{ antialias: true, powerPreference: 'high-performance' }}
-            className="h-full w-full touch-none"
+            className="h-full w-full"
+            style={{ touchAction: isMobile && mobileInteracting ? 'none' : 'pan-y' }}
+            aria-hidden="true"
           >
-            <CitySceneContent {...props} onHoverChange={setHovered} />
+            <CitySceneContent
+              {...props}
+              isMobile={isMobile}
+              mobileInteracting={mobileInteracting}
+              onHoverChange={setHovered}
+            />
           </Canvas>
         )}
       </WebGLBoundary>
+
+      <details className="absolute left-3 top-3 z-20 max-w-[min(18rem,75vw)] rounded-lg border border-white/10 bg-[#080E0B]/90 text-xs backdrop-blur-md">
+        <summary className="cursor-pointer list-none px-3 py-2 font-medium text-[#DCE9E0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#34C785]">
+          Browse files ({props.analysis.buildings.length})
+        </summary>
+        <div className="max-h-64 overflow-y-auto border-t border-white/10 p-1.5">
+          {props.analysis.buildings.map((building) => (
+            <button
+              key={building.id}
+              type="button"
+              onClick={() => props.onSelectBuilding(building)}
+              className="flex w-full items-center justify-between gap-3 rounded px-2 py-1.5 text-left text-[#DCE9E0] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#34C785]"
+            >
+              <span className="truncate">{building.path}</span>
+              <span className="shrink-0 font-mono" style={{ color: riskColor(building.riskLevel) }}>
+                {building.riskScore ?? '—'}
+              </span>
+            </button>
+          ))}
+        </div>
+      </details>
+
+      {isMobile && (
+        <div className="absolute bottom-16 right-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-col items-end gap-1">
+          <button
+            type="button"
+            onClick={() => setMobileInteracting((active) => !active)}
+            aria-pressed={mobileInteracting}
+            className="rounded-md border border-[#34C785]/40 bg-[#080E0B]/95 px-3 py-2 text-xs font-medium text-[#DCE9E0] shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#34C785]"
+          >
+            {mobileInteracting ? 'Done exploring' : 'Tap to interact'}
+          </button>
+          <span className="rounded bg-[#080E0B]/90 px-2 py-1 text-[10px] text-[#CFE0D5]">
+            {mobileInteracting ? 'Drag to orbit · pinch to zoom' : 'Turn on gestures to orbit; swipe outside to scroll'}
+          </span>
+        </div>
+      )}
 
       {/* Hover Tooltip */}
       {hovered && (

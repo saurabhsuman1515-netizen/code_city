@@ -28,13 +28,22 @@ export function LandingFooter() {
 
         <div>
           <h4 className="text-xs font-medium uppercase tracking-[0.12em] text-[#9BAE9F]">
-            Account & Access
+            About & Legal
           </h4>
           <ul className="mt-4 space-y-2.5 text-sm text-[#7E9284]">
-            <li><Link href="/settings" className="hover:text-[#F3F7F4]">Settings & Scoring</Link></li>
-            <li><Link href="/login" className="hover:text-[#F3F7F4]">Sign in</Link></li>
-            <li><Link href="/signup" className="hover:text-[#F3F7F4]">Create account</Link></li>
-            <li><Link href="/offline" className="hover:text-[#F3F7F4]">Offline status</Link></li>
+            <li><Link href="/privacy" className="hover:text-[#F3F7F4]">Privacy</Link></li>
+            <li><Link href="/terms" className="hover:text-[#F3F7F4]">Terms</Link></li>
+            <li>
+              <a
+                href="https://github.com/saurabhsuman1515-netizen/code_city/issues"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#F3F7F4]"
+              >
+                Contact
+              </a>
+            </li>
+            <li><Link href="/settings" className="hover:text-[#F3F7F4]">Settings</Link></li>
           </ul>
         </div>
       </div>
