@@ -67,6 +67,11 @@ export function CityLegend({
               <span className="h-0.5 w-3.5 bg-[#1F9D68]" />
               <span>Emerald road = local dependency</span>
             </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#8BE1DF]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#6BE6A4]" />
+              <span>Moving lights = dependency traffic</span>
+            </span>
             <span>Building height = lines of code</span>
           </>
         )}

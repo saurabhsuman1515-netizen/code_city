@@ -76,6 +76,7 @@ function BuildingMesh({
   isSelected,
   isHovered,
   dimmed,
+  reducedMotion,
   onHover,
   onClick,
 }: {
@@ -83,24 +84,39 @@ function BuildingMesh({
   isSelected: boolean;
   isHovered: boolean;
   dimmed: boolean;
+  reducedMotion: boolean;
   onHover: (b: CityBuilding | null) => void;
   onClick: (b: CityBuilding) => void;
 }) {
   const meshRef = useRef<THREE.Mesh>(null);
   const baseColor = riskColor(building.riskLevel);
   const churnBrightness = Math.min(0.6, (building.metrics.churn ?? 0) / 170);
+  const pulsePhase = useMemo(() => {
+    let hash = 0;
+    for (const character of building.id) {
+      hash = (hash * 31 + character.charCodeAt(0)) % 10000;
+    }
+    return (hash / 10000) * Math.PI * 2;
+  }, [building.id]);
 
   useFrame((state) => {
     if (!meshRef.current) return;
     const mat = meshRef.current.material as THREE.MeshStandardMaterial;
     if (isSelected) {
-      mat.emissiveIntensity = 0.55 + Math.sin(state.clock.elapsedTime * 3.2) * 0.18;
+      mat.emissiveIntensity =
+        0.55 + (reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 3.2) * 0.18);
     } else if (building.riskLevel === 'critical' && !dimmed) {
-      mat.emissiveIntensity = 0.28 + Math.sin(state.clock.elapsedTime * 2.4) * 0.12;
+      mat.emissiveIntensity =
+        0.28 + (reducedMotion ? 0 : Math.sin(state.clock.elapsedTime * 2.4) * 0.12);
     } else if (isHovered) {
       mat.emissiveIntensity = 0.45;
     } else {
-      mat.emissiveIntensity = dimmed ? 0.02 : 0.12 + churnBrightness * 0.42;
+      const ambientPulse = reducedMotion
+        ? 0
+        : Math.sin(state.clock.elapsedTime * 0.72 + pulsePhase) * 0.035;
+      mat.emissiveIntensity = dimmed
+        ? 0.02
+        : 0.12 + churnBrightness * 0.42 + ambientPulse;
     }
   });
 
@@ -245,7 +261,80 @@ function DistrictPlatform({
   );
 }
 
-function DependencyRoads({ analysis }: { analysis: CityAnalysis }) {
+interface RoadPath {
+  id: string;
+  cross: boolean;
+  geo: THREE.TubeGeometry;
+  curve: THREE.CatmullRomCurve3;
+}
+
+function RoadTraffic({
+  paths,
+  reducedMotion,
+}: {
+  paths: RoadPath[];
+  reducedMotion: boolean;
+}) {
+  const markersRef = useRef<Array<THREE.Mesh | null>>([]);
+  const traffic = useMemo(
+    () =>
+      paths.flatMap((path, pathIndex) =>
+        [0, 1].map((flowIndex) => ({ path, pathIndex, flowIndex }))
+      ),
+    [paths]
+  );
+  const initialPositions = useMemo(
+    () => traffic.map(({ path, pathIndex, flowIndex }) => {
+      const position = path.curve.getPointAt((pathIndex * 0.137 + flowIndex * 0.5) % 1);
+      position.y += 0.45;
+      return position;
+    }),
+    [traffic]
+  );
+
+  useFrame(({ clock }) => {
+    if (reducedMotion) return;
+    traffic.forEach(({ path, pathIndex, flowIndex }, markerIndex) => {
+      const marker = markersRef.current[markerIndex];
+      if (!marker) return;
+      const speed = 0.085 + (pathIndex % 4) * 0.012;
+      const progress =
+        (clock.elapsedTime * speed + pathIndex * 0.137 + flowIndex * 0.5) % 1;
+      marker.position.copy(path.curve.getPointAt(progress));
+      marker.position.y += 0.45;
+    });
+  });
+
+  if (reducedMotion) return null;
+
+  return (
+    <>
+      {traffic.map(({ path, flowIndex }, index) => (
+        <mesh
+          key={`${path.id}-${flowIndex}`}
+          ref={(marker) => {
+            markersRef.current[index] = marker;
+          }}
+          position={initialPositions[index]}
+        >
+          <sphereGeometry args={[0.11, 8, 8]} />
+          <meshBasicMaterial
+            color={path.cross ? '#8BE1DF' : '#6BE6A4'}
+            toneMapped={false}
+          />
+        </mesh>
+      ))}
+    </>
+  );
+}
+
+function DependencyRoads({
+  analysis,
+  reducedMotion,
+}: {
+  analysis: CityAnalysis;
+  reducedMotion: boolean;
+}) {
   const geometries = useMemo(() => {
     const byId = new Map(analysis.buildings.map((b) => [b.id, b]));
     return analysis.roads.slice(0, 65).map((road) => {
@@ -260,10 +349,12 @@ function DependencyRoads({ analysis }: { analysis: CityAnalysis }) {
       return {
         id: road.id,
         cross: road.crossDistrict,
+        curve,
         geo: new THREE.TubeGeometry(curve, 14, road.crossDistrict ? 0.055 : 0.032, 5, false),
       };
-    }).filter(Boolean) as Array<{ id: string; cross: boolean; geo: THREE.TubeGeometry }>;
+    }).filter(Boolean) as RoadPath[];
   }, [analysis]);
+  const trafficPaths = useMemo(() => geometries.slice(0, 18), [geometries]);
 
   useEffect(() => {
     return () => {
@@ -282,6 +373,7 @@ function DependencyRoads({ analysis }: { analysis: CityAnalysis }) {
           />
         </mesh>
       ))}
+      <RoadTraffic paths={trafficPaths} reducedMotion={reducedMotion} />
     </group>
   );
 }
@@ -298,11 +390,13 @@ function CitySceneContent({
   onHoverChange,
   isMobile,
   mobileInteracting,
+  reducedMotion,
   resetTrigger = 0,
 }: CodeCityViewportProps & {
   onHoverChange: (b: CityBuilding | null) => void;
   isMobile: boolean;
   mobileInteracting: boolean;
+  reducedMotion: boolean;
 }) {
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
@@ -407,7 +501,9 @@ function CitySceneContent({
       ))}
 
       {/* Branch-like dependency roads */}
-      {showRoads && <DependencyRoads analysis={analysis} />}
+      {showRoads && (
+        <DependencyRoads analysis={analysis} reducedMotion={reducedMotion} />
+      )}
 
       {/* Buildings */}
       {analysis.buildings.map((building) => {
@@ -421,6 +517,7 @@ function CitySceneContent({
             isSelected={selectedBuildingId === building.id}
             isHovered={hoveredId === building.id}
             dimmed={dimmed}
+            reducedMotion={reducedMotion}
             onHover={handleHover}
             onClick={onSelectBuilding}
           />
@@ -498,6 +595,7 @@ export function CodeCityViewport(props: CodeCityViewportProps) {
   const [isMobile, setIsMobile] = useState(false);
   const [mobileInteracting, setMobileInteracting] = useState(false);
   const [pixelRatio, setPixelRatio] = useState(1);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const webglSupported = useWebGLSupport();
 
   useEffect(() => {
@@ -509,6 +607,14 @@ export function CodeCityViewport(props: CodeCityViewportProps) {
     updateDeviceSettings();
     window.addEventListener('resize', updateDeviceSettings);
     return () => window.removeEventListener('resize', updateDeviceSettings);
+  }, []);
+
+  useEffect(() => {
+    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updateMotionPreference = () => setReducedMotion(motionQuery.matches);
+    updateMotionPreference();
+    motionQuery.addEventListener('change', updateMotionPreference);
+    return () => motionQuery.removeEventListener('change', updateMotionPreference);
   }, []);
 
   if (webglSupported === false) {
@@ -531,7 +637,8 @@ export function CodeCityViewport(props: CodeCityViewportProps) {
         The city contains {props.analysis.districts.length} districts and {props.analysis.buildings.length} file buildings.
         Building height represents lines of code. Building color represents risk; gold crowns mark important hubs;
         cyan roads cross district boundaries and emerald roads show local dependencies. Use the building list to
-        navigate files without a pointer.
+        navigate files without a pointer. Moving lights trace dependency roads and are hidden when reduced motion
+        is enabled.
       </p>
       <WebGLBoundary
         fallback={
@@ -555,6 +662,7 @@ export function CodeCityViewport(props: CodeCityViewportProps) {
               {...props}
               isMobile={isMobile}
               mobileInteracting={mobileInteracting}
+              reducedMotion={reducedMotion}
               onHoverChange={setHovered}
             />
           </Canvas>
