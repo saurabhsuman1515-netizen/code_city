@@ -85,3 +85,4 @@ npm run start
 ```
 
 Open Chrome DevTools → **Application** → verify Manifest, Icons, and Service Worker registration (`sw.js`), then run **Lighthouse** to inspect installability and offline app shell readiness. Note that the service worker registers strictly in production builds so local dev HMR stays fresh.
+//complete
