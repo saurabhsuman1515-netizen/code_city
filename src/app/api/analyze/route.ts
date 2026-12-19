@@ -1,0 +1,113 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { z } from 'zod';
+import { analyzeGitHubRepository } from '@/lib/analyzer';
+import { GitHubApiError, parseGitHubRepoUrl } from '@/lib/github';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+
+const analyzeBodySchema = z.object({
+  url: z.string().min(3).max(300),
+  weights: z
+    .object({
+      complexity: z.number().min(0).max(100),
+      churn: z.number().min(0).max(100),
+      size: z.number().min(0).max(100),
+      bugHistory: z.number().min(0).max(100),
+      dependency: z.number().min(0).max(100),
+    })
+    .optional(),
+});
+
+// Simple in-memory sliding window rate limit per IP (resets per serverless instance)
+const ipHits = new Map<string, number[]>();
+
+function checkRateLimit(ip: string): boolean {
+  const limit = Number(process.env.ANALYZE_RATE_LIMIT_PER_MIN || 12);
+  const now = Date.now();
+  const windowMs = 60_000;
+  const recent = (ipHits.get(ip) ?? []).filter((ts) => now - ts < windowMs);
+  if (recent.length >= limit) {
+    ipHits.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  ipHits.set(ip, recent);
+  return true;
+}
+
+export async function POST(req: NextRequest) {
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+  if (!checkRateLimit(ip)) {
+    return NextResponse.json(
+      { error: 'Too many scan requests. Please wait a minute before scanning again.' },
+      { status: 429 }
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON payload.' }, { status: 400 });
+  }
+
+  const parsed = analyzeBodySchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: 'Please provide a valid GitHub repository URL (e.g. https://github.com/facebook/react).' },
+      { status: 400 }
+    );
+  }
+
+  const repoRef = parseGitHubRepoUrl(parsed.data.url);
+  if (!repoRef) {
+    return NextResponse.json(
+      { error: 'Could not recognize a GitHub repository URL. Try https://github.com/owner/repo or owner/repo.' },
+      { status: 400 }
+    );
+  }
+
+  // Optional GitHub OAuth session token for private repositories (kept strictly server-side)
+  let oauthToken: string | undefined;
+  try {
+    const supabase = await createSupabaseServerClient();
+    if (supabase) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.provider_token) {
+        oauthToken = data.session.provider_token;
+      }
+    }
+  } catch {
+    // Continue with unauthenticated/server token scan for public repositories
+  }
+
+  try {
+    const analysis = await analyzeGitHubRepository({
+      owner: repoRef.owner,
+      repo: repoRef.repo,
+      token: oauthToken,
+      weights: parsed.data.weights,
+    });
+
+    return NextResponse.json(analysis, {
+      status: 200,
+      headers: {
+        // Prevent shared CDN / service worker caching of potentially private repo scans
+        'Cache-Control': analysis.repository.isPrivate
+          ? 'private, no-store'
+          : 'private, max-age=60',
+      },
+    });
+  } catch (err) {
+    if (err instanceof GitHubApiError) {
+      return NextResponse.json(
+        { error: err.message, code: err.code, resetAt: err.resetAt },
+        { status: err.status }
+      );
+    }
+    return NextResponse.json(
+      { error: 'Unexpected error while analyzing the repository.' },
+      { status: 500 }
+    );
+  }
+}
