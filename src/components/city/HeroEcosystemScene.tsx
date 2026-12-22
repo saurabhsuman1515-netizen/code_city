@@ -12,7 +12,13 @@ interface MiniBuilding {
   goldTop?: boolean;
 }
 
-function TreeCitySculpture({ reducedMotion }: { reducedMotion: boolean }) {
+function TreeCitySculpture({
+  reducedMotion,
+  isMobile,
+}: {
+  reducedMotion: boolean;
+  isMobile: boolean;
+}) {
   const groupRef = useRef<THREE.Group>(null);
   const pulseRef = useRef<THREE.Mesh>(null);
 
@@ -72,6 +78,9 @@ function TreeCitySculpture({ reducedMotion }: { reducedMotion: boolean }) {
       return new THREE.TubeGeometry(curve, 24, 0.04, 6, false);
     });
   }, []);
+  const visibleBuildings = isMobile
+    ? buildings.filter((_, index) => index % 2 === 0)
+    : buildings;
 
   useFrame((state, delta) => {
     if (!reducedMotion && groupRef.current) {
@@ -108,7 +117,7 @@ function TreeCitySculpture({ reducedMotion }: { reducedMotion: boolean }) {
       ))}
 
       {/* District buildings */}
-      {buildings.map((b, i) => (
+      {visibleBuildings.map((b, i) => (
         <group key={i} position={b.pos}>
           <mesh castShadow receiveShadow>
             <boxGeometry args={b.size} />
@@ -166,17 +175,22 @@ export function HeroEcosystemScene({
     <Canvas
       dpr={pixelRatio}
       camera={{ position: [6.8, 5.4, 7.2], fov: 36 }}
-      gl={{ antialias: true, alpha: true }}
-      shadows
+      gl={{ antialias: !isMobile, alpha: true }}
+      shadows={!isMobile}
       className="h-full w-full"
       style={{ touchAction: isMobile && mobileInteracting ? 'none' : 'pan-y' }}
       aria-hidden="true"
     >
       <ambientLight intensity={0.42} color="#B8D4C5" />
-      <directionalLight position={[6, 10, 5]} intensity={1.35} color="#EEF6F1" castShadow />
+      <directionalLight
+        position={[6, 10, 5]}
+        intensity={1.35}
+        color="#EEF6F1"
+        castShadow={!isMobile}
+      />
       <pointLight position={[-4, 4, -3]} intensity={1.4} color="#34C785" distance={14} />
       <pointLight position={[4, 3, 4]} intensity={0.8} color="#D4A853" distance={12} />
-      <TreeCitySculpture reducedMotion={reducedMotion} />
+      <TreeCitySculpture reducedMotion={reducedMotion} isMobile={isMobile} />
       <OrbitControls
         enableRotate={!isMobile || mobileInteracting}
         enableZoom={false}

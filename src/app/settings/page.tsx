@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Check, Download, LogOut, RotateCcw, Shield } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { INTRO_PLAYED_SESSION_KEY } from '@/components/intro/IntroStory';
 import { SubscriptionSettings } from '@/components/billing/SubscriptionControls';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { usePwa } from '@/components/pwa/PwaProvider';
@@ -58,6 +59,7 @@ export default function SettingsPage() {
   };
 
   const handleResetIntro = () => {
+    window.sessionStorage.removeItem(INTRO_PLAYED_SESSION_KEY);
     router.push('/');
   };
 
@@ -321,7 +323,7 @@ export default function SettingsPage() {
               className="inline-flex items-center gap-2 rounded-md border border-white/12 px-4 py-2 text-xs text-[#DCE9E0] hover:border-white/25"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Replay 3D Opening Sequence
+              Replay landing intro
             </button>
           </div>
         </section>

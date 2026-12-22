@@ -19,11 +19,11 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Image from 'next/image';
-import { IntroExperience } from '@/components/intro/IntroExperience';
 import { WaitlistForm } from '@/components/billing/SubscriptionControls';
 import { LandingHeader } from '@/components/layout/LandingHeader';
 import { LandingFooter } from '@/components/layout/LandingFooter';
 import { WebGLBoundary, useWebGLSupport } from '@/components/ui/WebGLBoundary';
+import { INTRO_PLAYED_SESSION_KEY, IntroStory } from '@/components/intro/IntroStory';
 import { normalizeGitHubRepoInput } from '@/lib/utils';
 
 const HeroEcosystemScene = dynamic(
@@ -42,7 +42,7 @@ const FAQS = [
   },
   {
     q: 'Are private repositories kept secure?',
-    a: 'Private scans require GitHub OAuth with the `read:user` and `repo` scopes; `repo` grants broad access to your repositories. Source files are fetched on the server for analysis and are never persisted. The resulting repository metadata and metrics are returned for your active browser session, but private analyses are excluded from localStorage and the offline/service-worker cache. Supabase Auth keeps the sign-in session (including the provider token) in its configured browser storage/cookies; CodeCity does not put source files in that session.',
+    a: 'Public-repository sign-in requests only the GitHub `read:user` scope. Private repository access is separate: the optional “Connect private repositories” action requests the broad `repo` scope. Source files are fetched for analysis and never persisted. Derived private scan data can be saved to your Supabase account when signed in, but private data is excluded from guest localStorage and the offline/service-worker cache. Supabase Auth stores your sign-in session, which can include a GitHub provider token; if that token is lost, CodeCity asks you to reconnect.',
   },
   {
     q: 'What happens if the AI API is unavailable?',
@@ -62,11 +62,11 @@ export default function LandingPage() {
   const router = useRouter();
   const [repoInput, setRepoInput] = useState('');
   const [repoInputError, setRepoInputError] = useState('');
-  const [replayIntro, setReplayIntro] = useState(0);
+  const [introRunId, setIntroRunId] = useState(0);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [isMobile, setIsMobile] = useState(false);
   const [heroInteracting, setHeroInteracting] = useState(false);
-  const [reducedMotion, setReducedMotion] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(true);
   const webglSupported = useWebGLSupport();
 
   useEffect(() => {
@@ -77,6 +77,14 @@ export default function LandingPage() {
       setReducedMotion(motionQuery.matches);
     };
     updatePreferences();
+    try {
+      if (!window.sessionStorage.getItem(INTRO_PLAYED_SESSION_KEY)) {
+        window.sessionStorage.setItem(INTRO_PLAYED_SESSION_KEY, 'true');
+        setIntroRunId(1);
+      }
+    } catch (error) {
+      console.warn('Could not read the intro playback preference.', error);
+    }
     mobileQuery.addEventListener('change', updatePreferences);
     motionQuery.addEventListener('change', updatePreferences);
     return () => {
@@ -96,11 +104,17 @@ export default function LandingPage() {
     router.push(`/analyze?repo=${encodeURIComponent(repositoryUrl)}`);
   };
 
+  const handleReplayIntro = () => {
+    try {
+      window.sessionStorage.setItem(INTRO_PLAYED_SESSION_KEY, 'true');
+    } catch (error) {
+      console.warn('Could not save the intro playback preference.', error);
+    }
+    setIntroRunId((runId) => runId + 1);
+  };
+
   return (
     <div className="min-h-screen bg-[#060A08] text-[#F3F7F4]">
-      {/* Signature ~7s 3D living tree & butterflies opening experience */}
-      <IntroExperience key={replayIntro} forcePlay={replayIntro > 0} />
-
       <LandingHeader />
 
       <main>
@@ -117,9 +131,9 @@ export default function LandingPage() {
 
           <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:gap-10 lg:py-24">
             <motion.div
-              initial={reducedMotion ? false : { opacity: 0, y: 14 }}
+              initial={false}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0, ease: [0.22, 1, 0.36, 1] }}
               className="lg:col-span-6"
             >
               <div className="inline-flex items-center gap-2 border-l-2 border-[#34C785] pl-3 text-xs tracking-[0.08em] text-[#9BAE9F] uppercase">
@@ -127,17 +141,14 @@ export default function LandingPage() {
               </div>
 
               <h1 className="mt-5 font-display text-4xl font-semibold leading-[1.06] tracking-[-0.02em] text-[#F3F7F4] sm:text-5xl lg:text-[58px]">
-                Your Codebase,
-                <br />
-                Brought to Life.
+                See your codebase as a city.
               </h1>
 
               <p className="mt-6 max-w-lg text-[15.5px] leading-[1.68] text-[#9BAE9F]">
-                Explore your software architecture as a living 3D ecosystem. Discover
-                technical debt, understand dependencies and identify risky code visually.
+                Paste a GitHub link and find the risky files in seconds.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+              <div className="mt-8 hidden flex-wrap items-center gap-3.5 sm:flex">
                 <Link
                   href="/analyze"
                   className="inline-flex items-center gap-2 rounded-md bg-[#1F9D68] px-5 py-3 text-sm font-medium text-[#060A08] transition hover:bg-[#34C785]"
@@ -199,11 +210,11 @@ export default function LandingPage() {
               <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[#6E8274]">
                 <button
                   type="button"
-                  onClick={() => setReplayIntro((n) => n + 1)}
-                  className="inline-flex items-center gap-1.5 transition hover:text-[#CFE0D5]"
+                  onClick={handleReplayIntro}
+                  className="inline-flex items-center gap-1.5 rounded-sm transition hover:text-[#CFE0D5] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#34C785]"
                 >
                   <Play className="h-3 w-3 text-[#34C785]" />
-                  Replay opening sequence
+                  Replay intro
                 </button>
               </div>
             </motion.div>
@@ -238,6 +249,11 @@ export default function LandingPage() {
                     />
                   )}
                 </WebGLBoundary>
+                <IntroStory
+                  key={introRunId}
+                  runId={introRunId}
+                  reducedMotion={reducedMotion}
+                />
                 {isMobile && webglSupported !== false && (
                   <div className="absolute right-4 top-4 z-10 flex flex-col items-end gap-1">
                     <button
@@ -255,7 +271,7 @@ export default function LandingPage() {
                 )}
                 <div className="pointer-events-none absolute bottom-4 left-4 right-4 flex items-center justify-between text-[11px] text-[#7E9284]">
                   <span>Living ecosystem preview</span>
-                  <span className="font-mono text-[#D4A853]">5 districts · 31 nodes</span>
+                  <span className="font-mono text-[#D4A853]">5 districts · {isMobile ? '17' : '31'} nodes</span>
                 </div>
               </div>
             </div>
