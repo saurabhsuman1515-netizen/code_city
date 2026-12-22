@@ -30,10 +30,10 @@ export default function TermsPage() {
           <section>
             <h2 className="font-display text-lg font-medium text-[#F3F7F4]">Subscriptions</h2>
             <p className="mt-2">
-              Paid plans are recurring subscriptions processed by Stripe. Current plan price,
-              billing interval, and renewal details are shown during checkout. Manage or cancel
-              an active subscription through Plan &amp; billing in Settings. The service and
-              integrations may change or be unavailable.
+              Pro and Team are currently marked Coming soon; no new paid checkout or paid-only
+              functionality is available. If you have an existing Stripe subscription, you can
+              manage or cancel it through Plan &amp; billing in Settings when the integration is
+              configured. The service and integrations may change or be unavailable.
             </p>
           </section>
         </div>

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { IntroExperience } from '@/components/intro/IntroExperience';
-import { SubscriptionButton } from '@/components/billing/SubscriptionControls';
+import { WaitlistForm } from '@/components/billing/SubscriptionControls';
 import { LandingHeader } from '@/components/layout/LandingHeader';
 import { LandingFooter } from '@/components/layout/LandingFooter';
 import { WebGLBoundary, useWebGLSupport } from '@/components/ui/WebGLBoundary';
@@ -494,13 +494,13 @@ export default function LandingPage() {
           <div className="mx-auto max-w-7xl px-5 sm:px-8">
             <div className="max-w-xl">
               <p className="text-xs font-medium uppercase tracking-[0.14em] text-[#9BAE9F]">
-                Subscription Architecture
+                Plans on the roadmap
               </p>
               <h2 className="mt-3 font-display text-3xl font-semibold text-[#F3F7F4]">
-                Built to scale from solo explorers to engineering teams.
+                Start free. Paid plans are coming soon.
               </h2>
               <p className="mt-2 text-xs text-[#6E8274]">
-                Choose a monthly plan. Checkout is securely handled by Stripe; manage or cancel any time from your account.
+                Public repository analysis is available today. No paid features or checkout are currently enabled.
               </p>
             </div>
 
@@ -520,25 +520,18 @@ export default function LandingPage() {
                 },
                 {
                   name: 'Pro',
-                  price: '$19',
-                  note: 'per developer / month',
-                  features: [
-                    'Private repository OAuth access',
-                    'Gemini-powered AI City Architect',
-                    'Printable & PDF codebase reports',
-                    'Historical snapshot comparisons',
-                  ],
+                  price: 'Coming soon',
+                  note: 'Planned individual plan',
+                  features: ['No paid-only features are currently enabled.'],
                   highlight: true,
                 },
                 {
                   name: 'Team',
-                  price: '$49',
-                  note: 'per workspace / month',
+                  price: 'Coming soon',
+                  note: 'Planned team plan',
                   features: [
-                    'Shared repositories & districts',
-                    'Team onboarding guides',
-                    'Cross-repo technical debt reports',
-                    'Dedicated Supabase RLS workspace',
+                    'Shared team workspaces are not available yet.',
+                    'Cross-repository reports are not available yet.',
                   ],
                   highlight: false,
                 },
@@ -556,7 +549,7 @@ export default function LandingPage() {
                       <h3 className="font-display text-lg font-medium text-[#F3F7F4]">
                         {tier.name}
                       </h3>
-                      <span className="font-display text-2xl font-semibold text-[#F3F7F4]">
+                      <span className={`font-display font-semibold text-[#F3F7F4] ${tier.price === 'Coming soon' ? 'text-sm' : 'text-2xl'}`}>
                         {tier.price}
                       </span>
                     </div>
@@ -578,9 +571,8 @@ export default function LandingPage() {
                       Start Exploring
                     </Link>
                   ) : (
-                    <SubscriptionButton
+                    <WaitlistForm
                       plan={tier.name === 'Pro' ? 'pro' : 'team'}
-                      price={tier.price}
                       featured={tier.highlight}
                     />
                   )}

@@ -203,10 +203,10 @@ export default function SettingsPage() {
                 onLabel: 'Connected',
               },
               {
-                name: 'Stripe subscriptions',
+                name: 'Existing Stripe subscriptions',
                 active: integrations?.stripeBilling,
-                offLabel: 'Checkout not configured',
-                onLabel: 'Checkout & webhooks configured',
+                offLabel: 'No existing billing connection',
+                onLabel: 'Existing subscription management enabled',
               },
             ].map((item) => (
               <div key={item.name} className="flex items-center justify-between py-3">

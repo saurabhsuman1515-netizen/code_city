@@ -20,7 +20,7 @@ CodeCity transforms real GitHub repositories into interactive 3D living cities, 
 
 Private scans require GitHub OAuth with the `read:user` scope for sign-in and the broader `repo` scope only when connecting private repositories. Source files are fetched and analyzed transiently on the server and are never persisted. Signed-in scans can save derived repository metrics and snapshots to Supabase; the stored analysis contains no source text. Private analysis is not written to localStorage or the offline/service-worker cache.
 
-Pro and Team use monthly Stripe subscriptions. Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`, then run `supabase/schema.sql` in the Supabase SQL Editor. In Stripe, create monthly recurring prices of USD $19 for Pro and USD $49 for Team, then set `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, and `STRIPE_TEAM_PRICE_ID`. Add a Stripe webhook endpoint at `/api/billing/webhook` for `checkout.session.completed` and `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`; put its signing secret in `STRIPE_WEBHOOK_SECRET`. Enable customer portal cancellation and payment-method updates in Stripe. Set `NEXT_PUBLIC_APP_URL` to the canonical deployment URL. Subscription status is updated only from signed Stripe webhooks; never expose the service-role or Stripe secret key to the browser.
+Pro and Team are marked **Coming soon**; no new checkout or paid feature gating is active. The existing waitlist uses the `waitlist` table in `supabase/schema.sql`. If you already have Stripe subscribers, the settings page can still display and manage those subscriptions when `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and Supabase are configured. Never expose the service-role or Stripe secret key to the browser.
 
 The report page includes an architecture diagram, measured insights, and a print-ready report. Use **Download PDF** and choose **Save as PDF** in the browser print dialog. Private source code is not included in exported reports.
 
@@ -76,10 +76,8 @@ See `.env.example`:
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | Enables Supabase Auth & PostgreSQL persistence |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Public Supabase anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Server-side Supabase administrative key |
-| `STRIPE_SECRET_KEY` | Optional | Server-side Stripe API secret for subscription checkout and the customer portal |
-| `STRIPE_WEBHOOK_SECRET` | Optional | Verifies Stripe subscription webhook events |
-| `STRIPE_PRO_PRICE_ID` | Optional | Stripe recurring price ID for the $19/month Pro plan |
-| `STRIPE_TEAM_PRICE_ID` | Optional | Stripe recurring price ID for the $49/month Team plan |
+| `STRIPE_SECRET_KEY` | Optional | Server-side Stripe API secret for existing subscription management |
+| `STRIPE_WEBHOOK_SECRET` | Optional | Verifies existing Stripe subscription webhook events |
 | `NEXT_PUBLIC_APP_URL` | Optional | Canonical URL for OAuth redirects |
 | `ANALYZE_RATE_LIMIT_PER_MIN` | Optional | Sliding-window rate limit for `/api/analyze` (default `12`) |
 | `UPSTASH_REDIS_REST_URL` | Required for assistant/report APIs | Shared Redis REST endpoint for serverless-safe rate limiting |

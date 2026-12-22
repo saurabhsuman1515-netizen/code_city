@@ -31,9 +31,9 @@ export default function PrivacyPage() {
           <section>
             <h2 className="font-display text-lg font-medium text-[#F3F7F4]">Private repository access</h2>
             <p className="mt-2">
-              GitHub OAuth requests <code className="text-[#CFE0D5]">read:user</code> and{' '}
-              <code className="text-[#CFE0D5]">repo</code> scopes. The latter is a broad GitHub
-              permission for repository access. Supabase Auth manages the sign-in session and
+              GitHub OAuth requests <code className="text-[#CFE0D5]">read:user</code> at sign-in.
+              The separate private-repository connection requests{' '}
+              <code className="text-[#CFE0D5]">repo</code>, a broad GitHub permission. Supabase Auth manages the sign-in session and
               provider token using its configured browser storage/cookies; the token is not
               returned in the scan response. Private analysis responses are marked private and
               no-store.
@@ -44,11 +44,12 @@ export default function PrivacyPage() {
             <p className="mt-2">
               If a Gemini API key is configured, CodeCity sends a compact set of repository
               metadata, paths, and measured metrics to Gemini to answer your question. Raw source
-              files are not sent. Paid subscriptions are processed by Stripe, which handles
+              files are not sent. Existing paid subscriptions are processed by Stripe, which handles
               payment details. CodeCity stores the account&apos;s plan, subscription status, billing
               period end, and Stripe customer/subscription identifiers in Supabase; it does not
-              store card numbers. Waitlist email addresses and selected plans are stored in
-              Supabase if that legacy signup endpoint is used.
+              store card numbers. If Supabase is configured, waitlist email addresses and the
+              selected Pro or Team plan are stored in the `waitlist` table. New plan checkout is
+              currently disabled.
             </p>
           </section>
           <section>

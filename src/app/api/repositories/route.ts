@@ -13,8 +13,7 @@ export async function GET(request: NextRequest) {
     supabaseConfigured &&
       process.env.STRIPE_SECRET_KEY &&
       process.env.STRIPE_WEBHOOK_SECRET &&
-      process.env.STRIPE_PRO_PRICE_ID &&
-      process.env.STRIPE_TEAM_PRICE_ID
+      process.env.SUPABASE_SERVICE_ROLE_KEY
   );
 
   let authenticated = false;
