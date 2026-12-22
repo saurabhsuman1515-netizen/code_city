@@ -1,38 +1,75 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { GitBranch, Loader2 } from 'lucide-react';
+import { Github, Loader2 } from 'lucide-react';
 import { CodeCityLogo } from '@/components/brand/CodeCityLogo';
 import { useAuth } from '@/components/auth/AuthProvider';
+import { getSafeNextPath } from '@/lib/auth-redirect';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { signInWithEmail, signInWithGitHub, supabaseEnabled } = useAuth();
+  const {
+    signInWithEmail,
+    signInWithGitHub,
+    signInWithGoogle,
+    supabaseEnabled,
+    loading: authLoading,
+  } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [nextPath, setNextPath] = useState('/dashboard');
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setNextPath(getSafeNextPath(params.get('next')));
+    if (params.get('error') === 'callback') {
+      setError('Sign-in could not be completed. Please try again.');
+    }
+    if (params.get('passwordReset') === 'success') {
+      setNotice('Password updated. You can now sign in with your new password.');
+    }
+  }, []);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
     setError(null);
     setSubmitting(true);
-    const res = await signInWithEmail(email, password);
-    setSubmitting(false);
-    if (res.error) {
-      setError(res.error);
-      return;
+    try {
+      const result = await signInWithEmail(email, password);
+      if (result.error) {
+        setError(result.error);
+        return;
+      }
+      router.replace(nextPath);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Sign-in failed. Please try again.');
+    } finally {
+      setSubmitting(false);
     }
-    router.push('/dashboard');
   };
 
-  const handleGitHub = async () => {
+  const startOAuth = async (provider: 'github' | 'google') => {
     setError(null);
-    const res = await signInWithGitHub();
-    if (res.error) setError(res.error);
+    setSubmitting(true);
+    try {
+      const result =
+        provider === 'github'
+          ? await signInWithGitHub(nextPath)
+          : await signInWithGoogle(nextPath);
+      if (result.error) setError(result.error);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Sign-in could not be started.');
+    } finally {
+      setSubmitting(false);
+    }
   };
+
+  const disabled = !supabaseEnabled || submitting || authLoading;
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#060A08] px-5 py-12">
@@ -44,22 +81,31 @@ export default function LoginPage() {
         <h1 className="font-display text-xl font-semibold text-[#F3F7F4]">
           Sign in to CodeCity
         </h1>
-        <p className="mt-1 text-xs text-[#7E9284]">
+        <p className="mt-1 text-xs text-[#8FA395]">
           {supabaseEnabled
-            ? 'Access saved repositories and authorized private code scans.'
-            : 'Supabase env vars are optional — sign in creates a local workspace profile.'}
+            ? 'Access your workspace and connect private repositories when needed.'
+            : 'Sign-in is not configured. Public repository scans are still available without an account.'}
         </p>
 
         <button
           type="button"
-          onClick={handleGitHub}
-          className="mt-5 flex w-full items-center justify-center gap-2 rounded-md border border-white/15 bg-[#101914] py-2.5 text-xs font-medium text-[#F3F7F4] transition hover:border-[#34C785]/45"
+          onClick={() => void startOAuth('github')}
+          disabled={disabled}
+          className="mt-5 flex w-full items-center justify-center gap-2 rounded-md border border-white/15 bg-[#101914] py-2.5 text-xs font-medium text-[#F3F7F4] transition hover:border-[#34C785]/45 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <GitBranch className="h-4 w-4 text-[#34C785]" />
-          Continue with GitHub OAuth
+          <Github className="h-4 w-4 text-[#34C785]" />
+          Continue with GitHub
+        </button>
+        <button
+          type="button"
+          onClick={() => void startOAuth('google')}
+          disabled={disabled}
+          className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-white/15 bg-[#101914] py-2.5 text-xs font-medium text-[#F3F7F4] transition hover:border-[#34C785]/45 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          Continue with Google
         </button>
 
-        <div className="my-5 flex items-center gap-3 text-[11px] text-[#5F7366]">
+        <div className="my-5 flex items-center gap-3 text-[11px] text-[#8FA395]">
           <span className="h-px flex-1 bg-white/[0.08]" />
           <span>or email</span>
           <span className="h-px flex-1 bg-white/[0.08]" />
@@ -67,54 +113,58 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-3.5">
           <div>
-            <label htmlFor="email" className="block text-xs text-[#9BAE9F]">
-              Email
-            </label>
+            <label htmlFor="email" className="block text-xs text-[#9BAE9F]">Email</label>
             <input
               id="email"
               type="email"
+              autoComplete="email"
               required
+              disabled={!supabaseEnabled || submitting}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1 w-full rounded-md border border-white/12 bg-[#060A08] px-3 py-2 text-sm text-[#F3F7F4] focus:border-[#1F9D68]/70 focus:outline-none"
+              onChange={(event) => setEmail(event.target.value)}
+              className="mt-1 w-full rounded-md border border-white/12 bg-[#060A08] px-3 py-2 text-sm text-[#F3F7F4] focus:border-[#1F9D68]/70 focus:outline-none disabled:opacity-50"
             />
           </div>
           <div>
-            <label htmlFor="password" className="block text-xs text-[#9BAE9F]">
-              Password
-            </label>
+            <label htmlFor="password" className="block text-xs text-[#9BAE9F]">Password</label>
             <input
               id="password"
               type="password"
+              autoComplete="current-password"
               required
               minLength={6}
+              disabled={!supabaseEnabled || submitting}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1 w-full rounded-md border border-white/12 bg-[#060A08] px-3 py-2 text-sm text-[#F3F7F4] focus:border-[#1F9D68]/70 focus:outline-none"
+              onChange={(event) => setPassword(event.target.value)}
+              className="mt-1 w-full rounded-md border border-white/12 bg-[#060A08] px-3 py-2 text-sm text-[#F3F7F4] focus:border-[#1F9D68]/70 focus:outline-none disabled:opacity-50"
             />
           </div>
 
           {error && (
-            <p className="rounded-md border border-[#C94A4A]/35 bg-[#1B0F0F] px-3 py-2 text-xs text-[#EFA9A9]">
+            <p role="alert" className="rounded-md border border-[#C94A4A]/35 bg-[#1B0F0F] px-3 py-2 text-xs text-[#EFA9A9]">
               {error}
             </p>
           )}
+          {notice && <p role="status" className="text-xs text-[#AEE8CA]">{notice}</p>}
 
           <button
             type="submit"
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-md bg-[#1F9D68] py-2.5 text-sm font-medium text-[#060A08] transition hover:bg-[#34C785] disabled:opacity-50"
+            disabled={disabled}
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-[#1F9D68] py-2.5 text-sm font-medium text-[#060A08] transition hover:bg-[#34C785] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            {(submitting || authLoading) && <Loader2 className="h-4 w-4 animate-spin" />}
             Sign in
           </button>
+          {supabaseEnabled && (
+            <Link href="/auth/forgot-password" className="block text-center text-xs text-[#8BE1B0] hover:underline">
+              Forgot password?
+            </Link>
+          )}
         </form>
 
-        <p className="mt-5 text-center text-xs text-[#7E9284]">
+        <p className="mt-5 text-center text-xs text-[#8FA395]">
           New to CodeCity?{' '}
-          <Link href="/signup" className="text-[#34C785] hover:underline">
-            Create an account
-          </Link>
+          <Link href="/signup" className="text-[#8BE1B0] hover:underline">Create an account</Link>
         </p>
       </div>
     </div>

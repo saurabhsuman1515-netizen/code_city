@@ -13,7 +13,7 @@ CodeCity transforms real GitHub repositories into interactive 3D living cities, 
 - **AI City Architect**: Backed by `/api/assistant` with Google Gemini API structured JSON output, plus a grounded deterministic local analysis engine when `GEMINI_API_KEY` is absent.
 - **Exportable Reports**: Branded architectural report with one-click PDF export (`window.print()` print stylesheet) and JSON download.
 - **Progressive Web App (PWA)**: Valid `manifest.json`, custom PNG icons (`192`, `512`, `apple-touch-icon`), service worker (`public/sw.js`) caching only the app shell/static assets (never private API responses), offline indicator + `/offline` page, `beforeinstallprompt` install button, and iOS Add to Home Screen instructions.
-- **Auth & Database Ready**: Supabase Auth (GitHub OAuth + email/password) and PostgreSQL schema with Row Level Security (`supabase/schema.sql`), gracefully falling back to local browser metadata storage when unconfigured.
+- **Auth & Database Ready**: Supabase Auth (GitHub/Google OAuth + email/password, confirmation, and password recovery) and PostgreSQL schema with Row Level Security (`supabase/schema.sql`). When Supabase is unconfigured, sign-in is disabled while guest public-repository scans remain available.
 
 ## Repository privacy and billing setup
 

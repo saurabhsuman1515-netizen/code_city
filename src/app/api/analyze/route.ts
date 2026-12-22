@@ -69,10 +69,12 @@ export async function POST(req: NextRequest) {
 
   // Optional GitHub OAuth session token for private repositories (kept strictly server-side)
   let oauthToken: string | undefined;
+  let githubOAuthUser = false;
   try {
     const supabase = await createSupabaseServerClient();
     if (supabase) {
       const { data } = await supabase.auth.getSession();
+      githubOAuthUser = data.session?.user.app_metadata?.provider === 'github';
       if (data.session?.provider_token) {
         oauthToken = data.session.provider_token;
       }
@@ -80,6 +82,28 @@ export async function POST(req: NextRequest) {
   } catch {
     // Continue with unauthenticated/server token scan for public repositories
   }
+
+  const withPrivateAccessHint = (error: GitHubApiError) => {
+    if (
+      githubOAuthUser &&
+      !oauthToken &&
+      (error.code === 'NOT_FOUND' || error.code === 'PRIVATE_OR_FORBIDDEN')
+    ) {
+      return {
+        error: `${error.message} Your GitHub session no longer has a provider token. Verify the repository URL or reconnect private-repository access in Settings.`,
+        code: error.code,
+        status: error.status,
+        resetAt: error.resetAt,
+        reconnectGitHub: true,
+      };
+    }
+    return {
+      error: error.message,
+      code: error.code,
+      status: error.status,
+      resetAt: error.resetAt,
+    };
+  };
 
   const streamProgress = req.headers.get('accept')?.includes('text/event-stream');
   if (streamProgress) {
@@ -104,12 +128,7 @@ export async function POST(req: NextRequest) {
           .then((analysis) => send('complete', analysis))
           .catch((err: unknown) => {
             if (err instanceof GitHubApiError) {
-              send('error', {
-                error: err.message,
-                code: err.code,
-                status: err.status,
-                resetAt: err.resetAt,
-              });
+              send('error', withPrivateAccessHint(err));
               return;
             }
             send('error', {
@@ -154,7 +173,7 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     if (err instanceof GitHubApiError) {
       return NextResponse.json(
-        { error: err.message, code: err.code, resetAt: err.resetAt },
+        withPrivateAccessHint(err),
         { status: err.status }
       );
     }

@@ -19,14 +19,25 @@ interface ServerIntegrations {
 }
 
 export default function SettingsPage() {
-  const { user, signOut, supabaseEnabled } = useAuth();
+  const {
+    user,
+    signOut,
+    supabaseEnabled,
+    connectPrivateRepositories,
+    githubProviderTokenAvailable,
+  } = useAuth();
   const { canInstall, isStandalone, promptInstall, isIos } = usePwa();
   const [weights, setWeights] = useState<RiskWeights>(DEFAULT_RISK_WEIGHTS);
   const [savedNotice, setSavedNotice] = useState(false);
   const [integrations, setIntegrations] = useState<ServerIntegrations | null>(null);
+  const [githubConnectError, setGithubConnectError] = useState('');
+  const [connectingGitHub, setConnectingGitHub] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
+  const [githubConnected, setGithubConnected] = useState(false);
 
   useEffect(() => {
     setWeights(getStoredWeights());
+    setGithubConnected(new URLSearchParams(window.location.search).get('github') === 'connected');
     fetch('/api/repositories')
       .then((r) => r.json())
       .then((data) => {
@@ -48,6 +59,30 @@ export default function SettingsPage() {
     window.location.href = '/';
   };
 
+  const handleConnectPrivateRepositories = async () => {
+    setGithubConnectError('');
+    setConnectingGitHub(true);
+    try {
+      const result = await connectPrivateRepositories();
+      if (result.error) setGithubConnectError(result.error);
+    } catch (cause) {
+      setGithubConnectError(
+        cause instanceof Error ? cause.message : 'GitHub authorization could not be started.'
+      );
+    } finally {
+      setConnectingGitHub(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    setSignOutError('');
+    try {
+      await signOut();
+    } catch (cause) {
+      setSignOutError(cause instanceof Error ? cause.message : 'Sign out failed. Please try again.');
+    }
+  };
+
   return (
     <AppShell pageTitle="Settings">
       <div className="mx-auto max-w-3xl space-y-8">
@@ -64,28 +99,63 @@ export default function SettingsPage() {
         <section className="rounded-xl border border-white/[0.08] bg-[#0B110E] p-6">
           <h2 className="font-display text-base font-medium text-[#F3F7F4]">Account</h2>
           {user ? (
+            <>
             <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-sm font-medium text-[#F3F7F4]">{user.name}</div>
                 <div className="text-xs text-[#7E9284]">
                   {user.email} · Provider: {user.provider}
                 </div>
+                {user.provider === 'github' && (
+                  <p className="mt-2 text-xs text-[#8FA395]">
+                    {githubProviderTokenAvailable
+                      ? 'GitHub access is available in this browser session.'
+                      : 'GitHub access token is unavailable. Reconnect before scanning private repositories.'}
+                  </p>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => signOut()}
-                className="inline-flex items-center gap-2 rounded-md border border-white/12 px-3.5 py-2 text-xs text-[#DCE9E0] hover:border-white/25"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                Sign out
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleConnectPrivateRepositories()}
+                  disabled={!supabaseEnabled || connectingGitHub}
+                  className="rounded-md border border-[#34C785]/35 px-3.5 py-2 text-xs text-[#AEE8CA] hover:border-[#34C785]/60 disabled:opacity-50"
+                >
+                  {connectingGitHub
+                    ? 'Connecting…'
+                    : githubProviderTokenAvailable
+                      ? 'Reconnect GitHub private access'
+                      : 'Connect private repositories'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="inline-flex items-center gap-2 rounded-md border border-white/12 px-3.5 py-2 text-xs text-[#DCE9E0] hover:border-white/25"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  Sign out
+                </button>
+              </div>
             </div>
+          {githubConnected && (
+            <p role="status" className="mt-3 text-xs text-[#AEE8CA]">
+              GitHub authorization completed. Private access is available while GitHub provides a session token; reconnect if it expires.
+            </p>
+          )}
+          {githubConnectError && <p role="alert" className="mt-3 text-xs text-[#F0B5B5]">{githubConnectError}</p>}
+          {signOutError && <p role="alert" className="mt-3 text-xs text-[#F0B5B5]">{signOutError}</p>}
+          {user && (
+            <p className="mt-2 text-xs leading-relaxed text-[#8FA395]">
+              Connecting private repositories requests GitHub&apos;s broad <code className="text-[#CFE0D5]">repo</code> scope. Public scans do not require it.
+            </p>
+          )}
+            </>
           ) : (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-4">
               <p className="text-xs text-[#8FA395]">
                 {supabaseEnabled
-                  ? 'Sign in with GitHub OAuth to unlock private repositories and cloud-synced snapshots.'
-                  : 'Running with local browser metadata persistence. Configure Supabase env vars for cloud accounts.'}
+                  ? 'Sign in to connect your account and manage authorized repository access.'
+                  : 'Sign-in is not configured. Public repository scans remain available without an account.'}
               </p>
               <Link
                 href="/login"
@@ -127,7 +197,7 @@ export default function SettingsPage() {
               {
                 name: 'Supabase Auth & Postgres',
                 active: integrations?.supabaseAuth,
-                offLabel: 'Local browser persistence active',
+                offLabel: 'Sign-in not configured',
                 onLabel: 'Connected',
               },
               {
