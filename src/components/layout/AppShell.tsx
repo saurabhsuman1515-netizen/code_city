@@ -17,10 +17,10 @@ import {
   Search,
   Settings,
   Sparkles,
-  User,
   X,
 } from 'lucide-react';
 import { CodeCityLogo } from '@/components/brand/CodeCityLogo';
+import { UserAvatar } from '@/components/auth/UserAvatar';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { usePwa } from '@/components/pwa/PwaProvider';
 import { DEMO_REPO_ID } from '@/lib/demo-data';
@@ -238,18 +238,10 @@ export function AppShell({
             {/* User profile */}
             <Link
               href={user ? '/settings' : '/login'}
+              aria-label={user ? `Account for ${user.name}` : 'Sign in'}
               className="flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#0B110E] px-2.5 py-1.5 text-xs text-[#CFE0D5] transition hover:border-white/20"
             >
-              {user?.avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={user.avatarUrl}
-                  alt={user.name}
-                  className="h-4 w-4 rounded-full"
-                />
-              ) : (
-                <User className="h-3.5 w-3.5 text-[#9BAE9F]" />
-              )}
+              {user && <UserAvatar user={user} />}
               <span className="hidden sm:inline">
                 {user ? user.name : 'Sign in'}
               </span>

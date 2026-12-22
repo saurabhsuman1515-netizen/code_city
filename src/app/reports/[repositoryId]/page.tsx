@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Download, Printer } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { CodeCityLogo } from '@/components/brand/CodeCityLogo';
+import { ArchitectureDiagram } from '@/components/reports/ArchitectureDiagram';
 import { healthColor, riskColor } from '@/lib/scoring';
 import { getCityAnalysis } from '@/lib/storage';
 import type { CityAnalysis } from '@/lib/types';
@@ -60,6 +61,19 @@ export default function ReportsPage() {
     .filter((b) => b.isImportant || b.metrics.inboundDependencies > 0)
     .sort((a, b) => b.metrics.inboundDependencies - a.metrics.inboundDependencies)
     .slice(0, 5);
+  const elevatedRiskFiles =
+    analysis.summary.highRiskFiles + analysis.summary.criticalFiles;
+  const elevatedRiskPercent = analysis.summary.totalFiles
+    ? Math.round((elevatedRiskFiles / analysis.summary.totalFiles) * 100)
+    : 0;
+  const priorityDistrict = worstDistricts[0];
+  const dependencyHub = analysis.buildings.reduce<CityAnalysis['buildings'][number] | null>(
+    (hub, building) =>
+      !hub || building.metrics.dependencyCount > hub.metrics.dependencyCount
+        ? building
+        : hub,
+    null
+  );
 
   const exportJson = () => {
     const blob = new Blob([JSON.stringify(analysis, null, 2)], {
@@ -100,9 +114,12 @@ export default function ReportsPage() {
               className="inline-flex items-center gap-1.5 rounded-md bg-[#1F9D68] px-4 py-2 text-xs font-medium text-[#060A08] hover:bg-[#34C785]"
             >
               <Printer className="h-3.5 w-3.5" />
-              Export PDF
+              Download PDF
             </button>
           </div>
+          <p className="w-full text-right text-[11px] text-[#8FA395]">
+            Choose “Save as PDF” in the print dialog.
+          </p>
         </div>
 
         {/* Printable Report Document */}
@@ -168,10 +185,61 @@ export default function ReportsPage() {
             </div>
           </section>
 
-          {/* 2. Languages */}
+          {/* 2. Architecture Map */}
+          <section className="report-section">
+            <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-[#34C785]">
+              2. Architecture & Dependency Map
+            </h3>
+            <ArchitectureDiagram analysis={analysis} />
+          </section>
+
+          {/* 3. Evidence-Based Insights */}
+          <section className="report-section">
+            <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-[#34C785]">
+              3. Insights & Suggested First Actions
+            </h3>
+            <p className="mt-1 text-xs text-[#8FA395]">
+              Findings below are derived from this scan’s measured signals; they are not AI-generated or runtime guarantees.
+            </p>
+            <ul className="mt-3 space-y-3 text-xs leading-relaxed text-[#B6C8BC]">
+              <li className="rounded-md border border-white/10 p-3">
+                <strong className="text-[#F3F7F4]">Risk concentration: </strong>
+                {elevatedRiskFiles} of {formatNumber(analysis.summary.totalFiles)} scanned files
+                ({elevatedRiskPercent}%) are high or critical risk. Start by reviewing the top-ranked hotspots below.
+              </li>
+              {priorityDistrict && (
+                <li className="rounded-md border border-white/10 p-3">
+                  <strong className="text-[#F3F7F4]">District to review: </strong>
+                  {priorityDistrict.name} has the lowest measured health
+                  ({priorityDistrict.healthScore !== null
+                    ? `${priorityDistrict.healthScore}/100`
+                    : 'Insufficient Data'}) across{' '}
+                  {priorityDistrict.fileCount} files.
+                </li>
+              )}
+              {dependencyHub && dependencyHub.metrics.dependencyCount > 0 && (
+                <li className="rounded-md border border-white/10 p-3">
+                  <strong className="text-[#F3F7F4]">Dependency hub: </strong>
+                  {dependencyHub.path} has the most measured relationships
+                  ({dependencyHub.metrics.inboundDependencies} inbound,{' '}
+                  {dependencyHub.metrics.outboundDependencies} outbound). Changes here may affect multiple modules.
+                </li>
+              )}
+              <li className="rounded-md border border-white/10 p-3">
+                <strong className="text-[#F3F7F4]">Evidence coverage: </strong>
+                {analysis.scanLimits.sourceFilesFetched} source files were sampled and{' '}
+                {analysis.scanLimits.commitsSampled} commits were inspected.
+                {analysis.scanLimits.truncated
+                  ? ' The scan was capped, so treat findings as a sample rather than a complete inventory.'
+                  : ' Interpret findings in the context of the sampled files and repository history.'}
+              </li>
+            </ul>
+          </section>
+
+          {/* 4. Languages */}
           <section>
             <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-[#34C785]">
-              2. Language Distribution
+              4. Language Distribution
             </h3>
             <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4 text-xs">
               {analysis.languages.map((lang) => (
@@ -185,10 +253,10 @@ export default function ReportsPage() {
             </div>
           </section>
 
-          {/* 3. District Health */}
+          {/* 5. District Health */}
           <section>
             <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-[#34C785]">
-              3. District Health Summary
+              5. District Health Summary
             </h3>
             <div className="mt-3 divide-y divide-white/[0.07] border-y border-white/[0.07] text-xs">
               {worstDistricts.map((d) => (
@@ -208,10 +276,10 @@ export default function ReportsPage() {
             </div>
           </section>
 
-          {/* 4. Hotspots & Refactoring Recommendations */}
+          {/* 6. Hotspots & Refactoring Recommendations */}
           <section>
             <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-[#34C785]">
-              4. Critical Hotspots & Refactoring Priorities
+              6. Critical Hotspots & Refactoring Priorities
             </h3>
             <div className="mt-3 space-y-3 text-xs">
               {hotspots.map((b, i) => (
@@ -235,10 +303,10 @@ export default function ReportsPage() {
             </div>
           </section>
 
-          {/* 5. Onboarding */}
+          {/* 7. Onboarding */}
           <section>
             <h3 className="font-display text-sm font-semibold uppercase tracking-wider text-[#34C785]">
-              5. Onboarding Recommendations
+              7. Onboarding Recommendations
             </h3>
             <ul className="mt-3 space-y-1.5 text-xs text-[#B6C8BC]">
               {onboarding.map((b) => (

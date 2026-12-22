@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import Image from 'next/image';
 import { IntroExperience } from '@/components/intro/IntroExperience';
+import { SubscriptionButton } from '@/components/billing/SubscriptionControls';
 import { LandingHeader } from '@/components/layout/LandingHeader';
 import { LandingFooter } from '@/components/layout/LandingFooter';
 import { WebGLBoundary, useWebGLSupport } from '@/components/ui/WebGLBoundary';
@@ -56,73 +57,6 @@ const SCORING_WEIGHTS = [
   { label: 'Bug-fix history', pct: 15, color: '#D4743B' },
   { label: 'Dependency coupling', pct: 10, color: '#D4A853' },
 ];
-
-function WaitlistForm({ plan }: { plan: 'pro' | 'team' }) {
-  const [email, setEmail] = useState('');
-  const [message, setMessage] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
-
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setSubmitting(true);
-    setMessage('');
-    setSuccess(false);
-    try {
-      const response = await fetch('/api/waitlist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, plan }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setMessage(data.error || 'Could not join the waitlist. Please try again later.');
-        return;
-      }
-      setSuccess(true);
-      setEmail('');
-      setMessage(`You're on the ${plan === 'pro' ? 'Pro' : 'Team'} waitlist. Thanks for your interest.`);
-    } catch {
-      setMessage('We could not reach the waitlist service. Please try again later.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} className="mt-8 space-y-2.5">
-      <label htmlFor={`waitlist-${plan}`} className="sr-only">
-        Email address for the {plan === 'pro' ? 'Pro' : 'Team'} waitlist
-      </label>
-      <input
-        id={`waitlist-${plan}`}
-        type="email"
-        autoComplete="email"
-        required
-        maxLength={254}
-        value={email}
-        onChange={(event) => setEmail(event.target.value)}
-        placeholder="you@company.com"
-        className="w-full rounded-md border border-white/15 bg-[#060A08] px-3 py-2.5 text-sm text-[#F3F7F4] placeholder-[#8FA395] focus:outline-none"
-      />
-      <button
-        type="submit"
-        disabled={submitting}
-        className="w-full rounded-md bg-[#1F9D68] px-4 py-2.5 text-sm font-medium text-[#060A08] transition hover:bg-[#34C785] disabled:cursor-wait disabled:opacity-60"
-      >
-        {submitting ? 'Joining…' : 'Join waitlist'}
-      </button>
-      {message && (
-        <p
-          role={success ? 'status' : 'alert'}
-          className={`text-xs leading-relaxed ${success ? 'text-[#9BE6BA]' : 'text-[#F0B5B5]'}`}
-        >
-          {message}
-        </p>
-      )}
-    </form>
-  );
-}
 
 export default function LandingPage() {
   const router = useRouter();
@@ -566,7 +500,7 @@ export default function LandingPage() {
                 Built to scale from solo explorers to engineering teams.
               </h2>
               <p className="mt-2 text-xs text-[#6E8274]">
-                Billing checkout is not active in this deployment; all public-repository capabilities are open for evaluation.
+                Choose a monthly plan. Checkout is securely handled by Stripe; manage or cancel any time from your account.
               </p>
             </div>
 
@@ -587,7 +521,7 @@ export default function LandingPage() {
                 {
                   name: 'Pro',
                   price: '$19',
-                  note: 'per developer / month (coming soon)',
+                  note: 'per developer / month',
                   features: [
                     'Private repository OAuth access',
                     'Gemini-powered AI City Architect',
@@ -599,7 +533,7 @@ export default function LandingPage() {
                 {
                   name: 'Team',
                   price: '$49',
-                  note: 'per workspace / month (coming soon)',
+                  note: 'per workspace / month',
                   features: [
                     'Shared repositories & districts',
                     'Team onboarding guides',
@@ -644,7 +578,11 @@ export default function LandingPage() {
                       Start Exploring
                     </Link>
                   ) : (
-                    <WaitlistForm plan={tier.name === 'Pro' ? 'pro' : 'team'} />
+                    <SubscriptionButton
+                      plan={tier.name === 'Pro' ? 'pro' : 'team'}
+                      price={tier.price}
+                      featured={tier.highlight}
+                    />
                   )}
                 </div>
               ))}

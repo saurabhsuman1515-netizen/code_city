@@ -28,10 +28,12 @@ export default function TermsPage() {
             </p>
           </section>
           <section>
-            <h2 className="font-display text-lg font-medium text-[#F3F7F4]">Availability</h2>
+            <h2 className="font-display text-lg font-medium text-[#F3F7F4]">Subscriptions</h2>
             <p className="mt-2">
-              The service and integrations may change or be unavailable. Waitlist interest does
-              not create a paid subscription or guarantee access to a future plan.
+              Paid plans are recurring subscriptions processed by Stripe. Current plan price,
+              billing interval, and renewal details are shown during checkout. Manage or cancel
+              an active subscription through Plan &amp; billing in Settings. The service and
+              integrations may change or be unavailable.
             </p>
           </section>
         </div>

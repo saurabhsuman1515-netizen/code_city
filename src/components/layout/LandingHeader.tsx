@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Menu, X } from 'lucide-react';
 import { CodeCityLogo } from '@/components/brand/CodeCityLogo';
+import { UserAvatar } from '@/components/auth/UserAvatar';
 import { useAuth } from '@/components/auth/AuthProvider';
 
 export function LandingHeader() {
@@ -35,9 +36,17 @@ export function LandingHeader() {
         <div className="hidden items-center gap-3 md:flex">
           <Link
             href={user ? '/dashboard' : '/login'}
-            className="px-3.5 py-2 text-sm text-[#CFE0D5] transition-colors hover:text-white"
+            aria-label={user ? `Open ${user.name}'s workspace` : 'Sign in'}
+            className="flex items-center gap-2 px-2.5 py-1.5 text-sm text-[#CFE0D5] transition-colors hover:text-white"
           >
-            {user ? 'Workspace' : 'Sign in'}
+            {user ? (
+              <>
+                <UserAvatar user={user} size="md" />
+                <span className="max-w-28 truncate">{user.name}</span>
+              </>
+            ) : (
+              'Sign in'
+            )}
           </Link>
           <Link
             href="/analyze"
@@ -47,16 +56,23 @@ export function LandingHeader() {
           </Link>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setOpen(!open)}
-          aria-expanded={open}
-          aria-controls="landing-mobile-navigation"
-          className="rounded-md p-2 text-[#9BAE9F] hover:text-white md:hidden"
-          aria-label="Toggle navigation menu"
-        >
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+        <div className="flex items-center gap-1 md:hidden">
+          {user && (
+            <Link href="/dashboard" aria-label={`Open ${user.name}'s workspace`} className="rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#34C785]">
+              <UserAvatar user={user} size="md" />
+            </Link>
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            aria-expanded={open}
+            aria-controls="landing-mobile-navigation"
+            className="rounded-md p-2 text-[#9BAE9F] hover:text-white"
+            aria-label="Toggle navigation menu"
+          >
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       <div
@@ -70,8 +86,9 @@ export function LandingHeader() {
             <a href="#architect" onClick={() => setOpen(false)}>AI Architect</a>
             <a href="#pricing" onClick={() => setOpen(false)}>Pricing</a>
             <div className="mt-2 flex flex-col gap-2 border-t border-white/10 pt-3">
-              <Link href="/dashboard" onClick={() => setOpen(false)} className="py-1.5">
-                Dashboard
+              <Link href={user ? '/dashboard' : '/login'} onClick={() => setOpen(false)} className="flex items-center gap-2 py-1.5">
+                {user && <UserAvatar user={user} />}
+                {user ? user.name : 'Sign in'}
               </Link>
               <Link
                 href="/analyze"

@@ -42,9 +42,19 @@ create table if not exists public.user_subscriptions (
   plan text not null default 'free' check (plan in ('free', 'pro', 'team')),
   status text not null default 'active',
   stripe_customer_id text,
+  stripe_subscription_id text,
+  stripe_price_id text,
   current_period_end timestamptz,
   updated_at timestamptz default now()
 );
+
+alter table public.user_subscriptions
+  add column if not exists stripe_subscription_id text,
+  add column if not exists stripe_price_id text;
+
+create unique index if not exists user_subscriptions_stripe_subscription_id_uidx
+  on public.user_subscriptions (stripe_subscription_id)
+  where stripe_subscription_id is not null;
 
 create table if not exists public.waitlist (
   id uuid primary key default gen_random_uuid(),

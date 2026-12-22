@@ -40,13 +40,15 @@ export default function PrivacyPage() {
             </p>
           </section>
           <section>
-            <h2 className="font-display text-lg font-medium text-[#F3F7F4]">AI and waitlist</h2>
+            <h2 className="font-display text-lg font-medium text-[#F3F7F4]">AI, billing, and waitlist</h2>
             <p className="mt-2">
               If a Gemini API key is configured, CodeCity sends a compact set of repository
               metadata, paths, and measured metrics to Gemini to answer your question. Raw source
-              files are not sent. Waitlist email addresses and the selected plan are stored in
-              Supabase when that integration is configured; without it, the signup is not saved
-              and the form reports that clearly.
+              files are not sent. Paid subscriptions are processed by Stripe, which handles
+              payment details. CodeCity stores the account&apos;s plan, subscription status, billing
+              period end, and Stripe customer/subscription identifiers in Supabase; it does not
+              store card numbers. Waitlist email addresses and selected plans are stored in
+              Supabase if that legacy signup endpoint is used.
             </p>
           </section>
           <section>

@@ -8,6 +8,13 @@ export async function GET() {
     process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
   );
+  const stripeConfigured = Boolean(
+    supabaseConfigured &&
+      process.env.STRIPE_SECRET_KEY &&
+      process.env.STRIPE_WEBHOOK_SECRET &&
+      process.env.STRIPE_PRO_PRICE_ID &&
+      process.env.STRIPE_TEAM_PRICE_ID
+  );
 
   let authenticated = false;
   let userEmail: string | null = null;
@@ -42,6 +49,7 @@ export async function GET() {
         githubServerToken: githubTokenConfigured,
         geminiAi: geminiConfigured,
         supabaseAuth: supabaseConfigured,
+        stripeBilling: stripeConfigured,
       },
       session: {
         authenticated,

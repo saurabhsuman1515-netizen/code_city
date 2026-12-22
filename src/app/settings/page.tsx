@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Check, Download, LogOut, RotateCcw, Shield } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
+import { SubscriptionSettings } from '@/components/billing/SubscriptionControls';
 import { useAuth } from '@/components/auth/AuthProvider';
 import { usePwa } from '@/components/pwa/PwaProvider';
 import { DEFAULT_RISK_WEIGHTS, normalizeWeights } from '@/lib/scoring';
@@ -14,6 +15,7 @@ interface ServerIntegrations {
   githubServerToken: boolean;
   geminiAi: boolean;
   supabaseAuth: boolean;
+  stripeBilling: boolean;
 }
 
 export default function SettingsPage() {
@@ -95,6 +97,8 @@ export default function SettingsPage() {
           )}
         </section>
 
+        <SubscriptionSettings />
+
         {/* Server Integration Status */}
         <section className="rounded-xl border border-white/[0.08] bg-[#0B110E] p-6">
           <div className="flex items-center gap-2">
@@ -125,6 +129,12 @@ export default function SettingsPage() {
                 active: integrations?.supabaseAuth,
                 offLabel: 'Local browser persistence active',
                 onLabel: 'Connected',
+              },
+              {
+                name: 'Stripe subscriptions',
+                active: integrations?.stripeBilling,
+                offLabel: 'Checkout not configured',
+                onLabel: 'Checkout & webhooks configured',
               },
             ].map((item) => (
               <div key={item.name} className="flex items-center justify-between py-3">

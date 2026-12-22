@@ -127,10 +127,35 @@ body {
   .no-print {
     display: none !important;
   }
-  .print-surface {
+  .print-surface,
+  .print-surface * {
     background: #ffffff !important;
     color: #111815 !important;
     border-color: #d6dcd8 !important;
+  }
+  .print-surface {
+    max-width: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+  }
+  .print-surface svg > rect {
+    fill: #ffffff !important;
+  }
+  .print-surface svg g > rect {
+    fill: #f3f7f4 !important;
+  }
+  .print-surface svg text {
+    fill: #23352b !important;
+  }
+  .architecture-diagram {
+    break-inside: avoid;
+  }
+  .report-section {
+    break-inside: avoid;
+  }
+  @page {
+    size: A4;
+    margin: 14mm;
   }
 }
 
