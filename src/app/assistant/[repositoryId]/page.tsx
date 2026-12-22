@@ -5,7 +5,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { ArrowUp, Loader2, Sparkles } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
-import { getCityAnalysis } from '@/lib/storage';
+import { loadCityAnalysis } from '@/lib/storage';
 import type { AssistantMessage, CityAnalysis } from '@/lib/types';
 
 const SUGGESTIONS = [
@@ -24,23 +24,41 @@ function AssistantContent() {
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [contextLoading, setContextLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const autoAskedRef = useRef(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const found = getCityAnalysis(repositoryId);
-    setAnalysis(found);
-    if (found) {
-      setMessages([
-        {
-          id: 'welcome',
-          role: 'assistant',
-          content: `I am the AI City Architect for **${found.repository.fullName}** (${found.summary.totalFiles} files across ${found.districts.length} districts). Ask me about refactoring priorities, risky districts, module dependencies, or onboarding paths. Every answer is grounded strictly in measured analysis signals.`,
-          timestamp: new Date().toISOString(),
-          source: 'local-engine',
-        },
-      ]);
-    }
+    let active = true;
+    setContextLoading(true);
+    setLoadError('');
+    void loadCityAnalysis(repositoryId)
+      .then((found) => {
+        if (!active) return;
+        setAnalysis(found);
+        setContextLoading(false);
+        if (found) {
+          setMessages([
+            {
+              id: 'welcome',
+              role: 'assistant',
+              content: `I am the AI City Architect for **${found.repository.fullName}** (${found.summary.totalFiles} files across ${found.districts.length} districts). Ask me about refactoring priorities, risky districts, module dependencies, or onboarding paths. Every answer is grounded strictly in measured analysis signals.`,
+              timestamp: new Date().toISOString(),
+              source: 'local-engine',
+            },
+          ]);
+        }
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setLoadError(error instanceof Error ? error.message : 'Could not load repository context.');
+          setContextLoading(false);
+        }
+      });
+    return () => {
+      active = false;
+    };
   }, [repositoryId]);
 
   const sendQuestion = useCallback(
@@ -74,7 +92,7 @@ function AssistantContent() {
               'Unable to generate an insight right now.',
             timestamp: new Date().toISOString(),
             evidence: data.evidence ?? [],
-            source: data.source ?? 'local-engine',
+            source: res.ok ? data.source ?? 'local-engine' : 'error',
           },
         ]);
       } catch {
@@ -104,12 +122,20 @@ function AssistantContent() {
     }
   }, [searchParams, analysis, sendQuestion]);
 
+  if (contextLoading) {
+    return (
+      <div className="py-16 text-center text-sm text-[#7E9284]" role="status">
+        Loading repository context…
+      </div>
+    );
+  }
+
   if (!analysis) {
     return (
       <div className="mx-auto max-w-md rounded-xl border border-white/10 bg-[#0B110E] p-8 text-center">
         <h1 className="font-display text-lg font-semibold">No repository context</h1>
         <p className="mt-2 text-xs text-[#8FA395]">
-          Analyze a repository first so the AI City Architect can ground its guidance in real metrics.
+          {loadError || 'Analyze a repository first so the AI City Architect can ground its guidance in real metrics.'}
         </p>
         <Link
           href="/analyze"
@@ -175,7 +201,9 @@ function AssistantContent() {
                 <div className="mt-2 text-[10px] uppercase tracking-wider text-[#5E7365]">
                   {m.source === 'gemini'
                     ? 'Gemini API · Grounded in scan context'
-                    : 'Deterministic Analysis Engine'}
+                    : m.source === 'local-engine'
+                      ? 'Local engine answered · Gemini unavailable or not configured'
+                      : 'Assistant request failed'}
                 </div>
               )}
             </div>

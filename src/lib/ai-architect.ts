@@ -74,7 +74,7 @@ export async function askCityArchitect(
   const apiKey = process.env.GEMINI_API_KEY;
   if (apiKey) {
     try {
-      const model = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+      const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
       const context = buildCompactContext(analysis);
       const systemPrompt = `You are the CodeCity AI City Architect. Answer the developer's question using ONLY the provided repository analysis data.
 Rules:
@@ -130,9 +130,16 @@ Rules:
             };
           }
         }
+      } else {
+        console.error('Gemini request failed; using the local engine.', {
+          status: res.status,
+          statusText: res.statusText,
+        });
       }
-    } catch {
-      // Fall through cleanly to grounded deterministic engine
+    } catch (error) {
+      console.error('Gemini request failed; using the local engine.', {
+        errorName: error instanceof Error ? error.name : 'UnknownError',
+      });
     }
   }
 

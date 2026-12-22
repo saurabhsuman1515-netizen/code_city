@@ -20,11 +20,13 @@ import {
   deleteSavedCity,
   getCityAnalysis,
   listSavedCities,
+  saveCityAnalysis,
 } from '@/lib/storage';
 import type {
   CityAnalysis,
   CityBuilding,
   CityDistrict,
+  CitySummary,
   SavedCityRecord,
 } from '@/lib/types';
 import { formatCompact, formatNumber, formatRelativeDate } from '@/lib/utils';
@@ -35,8 +37,27 @@ const CodeCityViewport = dynamic(
   { ssr: false }
 );
 
+interface CloudRepositoryRecord {
+  id: string;
+  full_name: string;
+  url: string;
+  description: string | null;
+  is_private: boolean;
+  overall_health: number | null;
+  total_files: number;
+  total_loc: number;
+  updated_at: string;
+}
+
+interface CloudSnapshot {
+  id: string;
+  scannedAt: string;
+  summary: CitySummary | null;
+}
+
 export default function DashboardPage() {
   const [saved, setSaved] = useState<SavedCityRecord[]>([]);
+  const [cloudSaved, setCloudSaved] = useState<CloudRepositoryRecord[]>([]);
   const [activeAnalysis, setActiveAnalysis] = useState<CityAnalysis>(() =>
     createDemoCityAnalysis()
   );
@@ -45,10 +66,33 @@ export default function DashboardPage() {
   );
   const [focusedDistrictId, setFocusedDistrictId] = useState<string | null>(null);
   const [resetTrigger, setResetTrigger] = useState(0);
+  const [cloudError, setCloudError] = useState('');
+  const [cloudBusyId, setCloudBusyId] = useState<string | null>(null);
+  const [comparisonRepository, setComparisonRepository] = useState<string | null>(null);
+  const [comparisonSnapshots, setComparisonSnapshots] = useState<CloudSnapshot[]>([]);
+  const [olderSnapshotId, setOlderSnapshotId] = useState('');
+  const [newerSnapshotId, setNewerSnapshotId] = useState('');
 
   useEffect(() => {
     const records = listSavedCities();
     setSaved(records);
+    let active = true;
+    void fetch('/api/repositories')
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Could not load cloud-saved repositories.');
+        return data;
+      })
+      .then((data) => {
+        if (active) setCloudSaved(data.savedRepositories ?? []);
+      })
+      .catch((cause) => {
+        if (active) {
+          setCloudError(
+            cause instanceof Error ? cause.message : 'Could not load cloud-saved repositories.'
+          );
+        }
+      });
     if (records.length > 0) {
       const latest = getCityAnalysis(records[0].id);
       if (latest) {
@@ -57,12 +101,16 @@ export default function DashboardPage() {
           .filter((b) => b.riskScore !== null)
           .sort((a, b) => (b.riskScore ?? 0) - (a.riskScore ?? 0))[0];
         if (topHotspot) setSelectedBuilding(topHotspot);
-        return;
       }
     }
-    const demo = createDemoCityAnalysis();
-    setActiveAnalysis(demo);
-    setSelectedBuilding(demo.buildings[0] ?? null);
+    if (records.length === 0) {
+      const demo = createDemoCityAnalysis();
+      setActiveAnalysis(demo);
+      setSelectedBuilding(demo.buildings[0] ?? null);
+    }
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleLoadCity = (id: string) => {
@@ -86,6 +134,82 @@ export default function DashboardPage() {
       handleLoadCity(DEMO_REPO_ID);
     }
   };
+
+  const handleLoadCloudCity = async (repository: CloudRepositoryRecord) => {
+    setCloudError('');
+    setCloudBusyId(repository.id);
+    try {
+      const response = await fetch(`/api/repositories/${encodeURIComponent(repository.id)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load this saved city.');
+      const analysis = data.analysis as CityAnalysis;
+      if (!analysis?.repository?.fullName || !Array.isArray(analysis.buildings)) {
+        throw new Error('The saved scan is incomplete. Run a fresh analysis to rebuild it.');
+      }
+      saveCityAnalysis(analysis);
+      setActiveAnalysis(analysis);
+      setFocusedDistrictId(null);
+      setSelectedBuilding(
+        [...analysis.buildings].sort((a, b) => (b.riskScore ?? 0) - (a.riskScore ?? 0))[0] ??
+          null
+      );
+      setResetTrigger((n) => n + 1);
+    } catch (cause) {
+      setCloudError(cause instanceof Error ? cause.message : 'Could not load this saved city.');
+    } finally {
+      setCloudBusyId(null);
+    }
+  };
+
+  const handleRemoveCloudCity = async (repository: CloudRepositoryRecord) => {
+    setCloudError('');
+    try {
+      const response = await fetch(`/api/repositories/${encodeURIComponent(repository.id)}`, {
+        method: 'DELETE',
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not delete this saved city.');
+      setCloudSaved((previous) => previous.filter((item) => item.id !== repository.id));
+      if (activeAnalysis.repository.fullName === repository.full_name) {
+        const demo = createDemoCityAnalysis();
+        setActiveAnalysis(demo);
+        setSelectedBuilding(demo.buildings[0] ?? null);
+      }
+    } catch (cause) {
+      setCloudError(cause instanceof Error ? cause.message : 'Could not delete this saved city.');
+    }
+  };
+
+  const handleCompareSnapshots = async (repository: CloudRepositoryRecord) => {
+    setCloudError('');
+    try {
+      const response = await fetch(`/api/repositories/${encodeURIComponent(repository.id)}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Could not load snapshot history.');
+      const snapshots = (data.snapshots ?? []) as CloudSnapshot[];
+      setComparisonRepository(repository.full_name);
+      setComparisonSnapshots(snapshots);
+      setNewerSnapshotId(snapshots[0]?.id ?? '');
+      setOlderSnapshotId(snapshots[1]?.id ?? snapshots[0]?.id ?? '');
+    } catch (cause) {
+      setCloudError(cause instanceof Error ? cause.message : 'Could not load snapshot history.');
+    }
+  };
+
+  const olderSnapshot = comparisonSnapshots.find((item) => item.id === olderSnapshotId);
+  const newerSnapshot = comparisonSnapshots.find((item) => item.id === newerSnapshotId);
+  const comparisonRows = olderSnapshot?.summary && newerSnapshot?.summary
+    ? [
+        ['City health', olderSnapshot.summary.overallHealth, newerSnapshot.summary.overallHealth],
+        ['Files', olderSnapshot.summary.totalFiles, newerSnapshot.summary.totalFiles],
+        ['Lines of code', olderSnapshot.summary.totalLoc, newerSnapshot.summary.totalLoc],
+        [
+          'High/critical risk files',
+          olderSnapshot.summary.highRiskFiles + olderSnapshot.summary.criticalFiles,
+          newerSnapshot.summary.highRiskFiles + newerSnapshot.summary.criticalFiles,
+        ],
+      ] as const
+    : [];
 
   const selectedDistrict = selectedBuilding
     ? activeAnalysis.districts.find((d) => d.id === selectedBuilding.districtId)
@@ -378,7 +502,113 @@ export default function DashboardPage() {
                   </button>
                 </div>
               ))}
+              {cloudSaved.map((repository) => (
+                <div
+                  key={repository.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-white/[0.025]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => void handleLoadCloudCity(repository)}
+                    disabled={cloudBusyId === repository.id}
+                    className="min-w-0 flex-1 text-left disabled:opacity-60"
+                  >
+                    <div className="truncate text-sm font-medium text-[#DCE9E0]">
+                      {repository.full_name}
+                    </div>
+                    <div className="text-[11px] text-[#6E8274]">
+                      Cloud saved · Health {repository.overall_health ?? '—'} ·{' '}
+                      {repository.total_files} files · {formatRelativeDate(repository.updated_at)}
+                      {repository.is_private ? ' · Private' : ''}
+                    </div>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleCompareSnapshots(repository)}
+                      className="text-[11px] text-[#8FA395] hover:text-[#AEE8CA]"
+                      aria-label={`Compare snapshots for ${repository.full_name}`}
+                    >
+                      Compare
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveCloudCity(repository)}
+                      className="rounded p-1.5 text-[#637569] hover:bg-white/5 hover:text-[#E68A8A]"
+                      aria-label={`Delete cloud-saved ${repository.full_name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
+            {cloudError && <p role="alert" className="mt-3 text-xs text-[#F0B5B5]">{cloudError}</p>}
+            {comparisonRepository && (
+              <section className="mt-4 rounded-lg border border-white/[0.08] bg-[#080D0A] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="text-xs font-medium text-[#DCE9E0]">
+                    Snapshot comparison · {comparisonRepository}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setComparisonRepository(null)}
+                    className="text-[11px] text-[#8FA395] hover:text-white"
+                  >
+                    Close
+                  </button>
+                </div>
+                {comparisonSnapshots.length < 2 ? (
+                  <p className="mt-3 text-xs text-[#8FA395]">
+                    A second scan is needed before snapshots can be compared.
+                  </p>
+                ) : (
+                  <>
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      <label className="text-[11px] text-[#8FA395]">
+                        Earlier snapshot
+                        <select
+                          value={olderSnapshotId}
+                          onChange={(event) => setOlderSnapshotId(event.target.value)}
+                          className="mt-1 block w-full rounded border border-white/10 bg-[#060A08] px-2 py-1.5 text-xs text-[#DCE9E0]"
+                        >
+                          {comparisonSnapshots.map((snapshot) => (
+                            <option key={snapshot.id} value={snapshot.id}>
+                              {new Date(snapshot.scannedAt).toLocaleString()}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="text-[11px] text-[#8FA395]">
+                        Later snapshot
+                        <select
+                          value={newerSnapshotId}
+                          onChange={(event) => setNewerSnapshotId(event.target.value)}
+                          className="mt-1 block w-full rounded border border-white/10 bg-[#060A08] px-2 py-1.5 text-xs text-[#DCE9E0]"
+                        >
+                          {comparisonSnapshots.map((snapshot) => (
+                            <option key={snapshot.id} value={snapshot.id}>
+                              {new Date(snapshot.scannedAt).toLocaleString()}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    <div className="mt-3 space-y-2">
+                      {comparisonRows.map(([label, before, after]) => (
+                        <div key={label} className="flex items-center justify-between text-xs">
+                          <span className="text-[#8FA395]">{label}</span>
+                          <span className="font-mono text-[#DCE9E0]">
+                            {before ?? '—'} → {after ?? '—'}
+                            {before !== null && after !== null && ` (${after - before >= 0 ? '+' : ''}${after - before})`}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
           </div>
         </div>
       </div>

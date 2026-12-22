@@ -193,7 +193,7 @@ export interface AssistantMessage {
     path?: string;
     metric?: string;
   }>;
-  source?: 'gemini' | 'local-engine';
+  source?: 'gemini' | 'local-engine' | 'error';
 }
 
 export interface ScanProgressEvent {

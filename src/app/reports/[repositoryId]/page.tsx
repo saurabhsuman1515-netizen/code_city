@@ -8,7 +8,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { CodeCityLogo } from '@/components/brand/CodeCityLogo';
 import { ArchitectureDiagram } from '@/components/reports/ArchitectureDiagram';
 import { healthColor, riskColor } from '@/lib/scoring';
-import { getCityAnalysis } from '@/lib/storage';
+import { loadCityAnalysis } from '@/lib/storage';
 import type { CityAnalysis } from '@/lib/types';
 import { formatCompact, formatNumber } from '@/lib/utils';
 
@@ -17,10 +17,25 @@ export default function ReportsPage() {
   const repositoryId = params?.repositoryId ?? 'demo--living-arch';
   const [analysis, setAnalysis] = useState<CityAnalysis | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    setAnalysis(getCityAnalysis(repositoryId));
-    setLoaded(true);
+    let active = true;
+    setLoaded(false);
+    void loadCityAnalysis(repositoryId)
+      .then((found) => {
+        if (!active) return;
+        setAnalysis(found);
+        setLoaded(true);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : 'Could not load report data.');
+        setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [repositoryId]);
 
   if (!loaded) {
@@ -37,7 +52,7 @@ export default function ReportsPage() {
         <div className="mx-auto max-w-md rounded-xl border border-white/10 bg-[#0B110E] p-8 text-center">
           <h1 className="font-display text-lg font-semibold">Report unavailable</h1>
           <p className="mt-2 text-xs text-[#8FA395]">
-            Analyze a repository first to generate an architectural report.
+            {loadError || 'Analyze a repository first to generate an architectural report.'}
           </p>
           <Link
             href="/analyze"

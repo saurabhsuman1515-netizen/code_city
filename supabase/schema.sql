@@ -37,6 +37,14 @@ create table if not exists public.analysis_snapshots (
   created_at timestamptz default now()
 );
 
+comment on column public.repositories.analysis_summary is
+  'Derived scan metrics and architecture metadata only; never raw repository source code.';
+comment on column public.analysis_snapshots.metrics is
+  'Derived scan metrics only; never raw repository source code.';
+
+create index if not exists analysis_snapshots_repository_created_at_idx
+  on public.analysis_snapshots (repository_id, created_at desc);
+
 create table if not exists public.user_subscriptions (
   user_id uuid primary key references auth.users(id) on delete cascade,
   plan text not null default 'free' check (plan in ('free', 'pro', 'team')),

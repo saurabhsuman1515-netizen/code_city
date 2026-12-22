@@ -64,6 +64,30 @@ export function getCityAnalysis(repositoryId: string): CityAnalysis | null {
   }
 }
 
+export async function loadCityAnalysis(repositoryId: string): Promise<CityAnalysis | null> {
+  const cached = getCityAnalysis(repositoryId);
+  if (cached) return cached;
+
+  const response = await fetch(
+    `/api/repositories?analysisId=${encodeURIComponent(repositoryId)}`,
+    { cache: 'no-store' }
+  );
+  if (response.status === 401) {
+    throw new Error('Sign in to load this saved repository from your account.');
+  }
+  if (response.status === 404) return null;
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || 'Could not load the saved repository analysis.');
+  }
+  const analysis = data.analysis as CityAnalysis | undefined;
+  if (!analysis?.repository?.fullName || !Array.isArray(analysis.buildings)) {
+    throw new Error('The saved repository analysis is incomplete.');
+  }
+  saveCityAnalysis(analysis);
+  return analysis;
+}
+
 export function listSavedCities(): SavedCityRecord[] {
   if (!canUseStorage()) return [];
   try {

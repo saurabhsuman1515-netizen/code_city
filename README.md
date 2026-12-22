@@ -10,14 +10,15 @@ CodeCity transforms real GitHub repositories into interactive 3D living cities, 
 - **Static Analysis & Weighted Debt Scoring**: Computes LOC, estimated cyclomatic complexity, nesting depth, function length, duplication signal, commit churn, bug-fix commit frequency, and relative import dependencies. Normalized configurable weights default to: `30% Complexity + 25% Churn + 20% Size + 15% Bug History + 10% Dependencies`. Reports `Insufficient Data` whenever data is missing.
 - **Deterministic Interactive 3D Code City**: Directories become districts with health scores; files become buildings with height = LOC, footprint = complexity/coupling, color = risk, brightness = churn, golden crowns = key hubs, and cyan tubes = cross-district dependency roads.
 - **Analytics Dashboard**: Interactive Recharts visualizations (district health comparison, risk distribution donut, commit activity timeline, language breakdown) + risk hotspot table.
-- **AI City Architect**: Backed by `/api/assistant` with Google Gemini API structured JSON output, plus a grounded deterministic local analysis engine when `GEMINI_API_KEY` is absent.
+- **AI City Architect**: Uses the stable Gemini 3.8 Flash model when configured, clearly labels deterministic local-engine answers when Gemini is unavailable, and applies shared API rate limits.
 - **Exportable Reports**: Branded architectural report with one-click PDF export (`window.print()` print stylesheet) and JSON download.
 - **Progressive Web App (PWA)**: Valid `manifest.json`, custom PNG icons (`192`, `512`, `apple-touch-icon`), service worker (`public/sw.js`) caching only the app shell/static assets (never private API responses), offline indicator + `/offline` page, `beforeinstallprompt` install button, and iOS Add to Home Screen instructions.
+- **Cloud-saved scans**: Signed-in users can load repository scans across devices, keep scan snapshots, compare historical summaries, and delete saved repositories. Guest scans remain in local browser storage.
 - **Auth & Database Ready**: Supabase Auth (GitHub/Google OAuth + email/password, confirmation, and password recovery) and PostgreSQL schema with Row Level Security (`supabase/schema.sql`). When Supabase is unconfigured, sign-in is disabled while guest public-repository scans remain available.
 
 ## Repository privacy and billing setup
 
-Private scans require GitHub OAuth with the `read:user` and `repo` scopes. The `repo` scope grants broad repository access. Source files are fetched and analyzed transiently on the server and are not persisted. Private analysis results are kept in application memory for the active page session so navigation works, then are lost on refresh; they are not saved to localStorage or the offline/service-worker cache. Supabase Auth manages its sign-in session and provider token in its configured browser storage/cookies.
+Private scans require GitHub OAuth with the `read:user` scope for sign-in and the broader `repo` scope only when connecting private repositories. Source files are fetched and analyzed transiently on the server and are never persisted. Signed-in scans can save derived repository metrics and snapshots to Supabase; the stored analysis contains no source text. Private analysis is not written to localStorage or the offline/service-worker cache.
 
 Pro and Team use monthly Stripe subscriptions. Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`, then run `supabase/schema.sql` in the Supabase SQL Editor. In Stripe, create monthly recurring prices of USD $19 for Pro and USD $49 for Team, then set `STRIPE_SECRET_KEY`, `STRIPE_PRO_PRICE_ID`, and `STRIPE_TEAM_PRICE_ID`. Add a Stripe webhook endpoint at `/api/billing/webhook` for `checkout.session.completed` and `customer.subscription.created`, `customer.subscription.updated`, and `customer.subscription.deleted`; put its signing secret in `STRIPE_WEBHOOK_SECRET`. Enable customer portal cancellation and payment-method updates in Stripe. Set `NEXT_PUBLIC_APP_URL` to the canonical deployment URL. Subscription status is updated only from signed Stripe webhooks; never expose the service-role or Stripe secret key to the browser.
 
@@ -71,7 +72,7 @@ See `.env.example`:
 | --- | --- | --- |
 | `GITHUB_TOKEN` | Optional | Server-side token raising GitHub rate limits (60 → 5,000 req/hr) |
 | `GEMINI_API_KEY` | Optional | Enables Gemini API synthesis for the AI City Architect |
-| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.0-flash` |
+| `GEMINI_MODEL` | Optional | Defaults to the stable `gemini-3.8-flash` |
 | `NEXT_PUBLIC_SUPABASE_URL` | Optional | Enables Supabase Auth & PostgreSQL persistence |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Optional | Public Supabase anon key |
 | `SUPABASE_SERVICE_ROLE_KEY` | Optional | Server-side Supabase administrative key |
@@ -81,12 +82,14 @@ See `.env.example`:
 | `STRIPE_TEAM_PRICE_ID` | Optional | Stripe recurring price ID for the $49/month Team plan |
 | `NEXT_PUBLIC_APP_URL` | Optional | Canonical URL for OAuth redirects |
 | `ANALYZE_RATE_LIMIT_PER_MIN` | Optional | Sliding-window rate limit for `/api/analyze` (default `12`) |
+| `UPSTASH_REDIS_REST_URL` | Required for assistant/report APIs | Shared Redis REST endpoint for serverless-safe rate limiting |
+| `UPSTASH_REDIS_REST_TOKEN` | Required for assistant/report APIs | Server-side Upstash Redis REST token |
 
 ## Deployment (Vercel + Supabase)
 
 1. Push the repository to GitHub and import it into **Vercel**.
 2. Create a **Supabase** project and run `supabase/schema.sql` in the SQL Editor.
-3. Enable the **GitHub** provider under Supabase Authentication and set redirect URL to `https://<your-domain>/dashboard`.
+3. Enable the **GitHub** (and optional Google) provider under Supabase Authentication. Add `https://<your-domain>/auth/callback` and `http://localhost:3000/auth/callback` to the allowed redirect URLs.
 4. Add environment variables from `.env.example` in Vercel Project Settings.
 5. Deploy (`npm run build`).
 

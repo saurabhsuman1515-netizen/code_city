@@ -13,6 +13,7 @@ import {
   FileText,
   GitBranch,
   LayoutDashboard,
+  LogIn,
   Menu,
   Search,
   Settings,
@@ -241,10 +242,17 @@ export function AppShell({
               aria-label={user ? `Account for ${user.name}` : 'Sign in'}
               className="flex items-center gap-2 rounded-md border border-white/[0.08] bg-[#0B110E] px-2.5 py-1.5 text-xs text-[#CFE0D5] transition hover:border-white/20"
             >
-              {user && <UserAvatar user={user} />}
-              <span className="hidden sm:inline">
-                {user ? user.name : 'Sign in'}
-              </span>
+              {user ? (
+                <>
+                  <UserAvatar user={user} />
+                  <span className="hidden sm:inline">{user.name}</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-4 w-4 sm:hidden" aria-hidden="true" />
+                  <span className="hidden sm:inline">Sign in</span>
+                </>
+              )}
             </Link>
           </div>
         </header>

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Check, Download, LogOut, RotateCcw, Shield } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { SubscriptionSettings } from '@/components/billing/SubscriptionControls';
@@ -19,6 +20,7 @@ interface ServerIntegrations {
 }
 
 export default function SettingsPage() {
+  const router = useRouter();
   const {
     user,
     signOut,
@@ -56,7 +58,7 @@ export default function SettingsPage() {
   };
 
   const handleResetIntro = () => {
-    window.location.href = '/';
+    router.push('/');
   };
 
   const handleConnectPrivateRepositories = async () => {

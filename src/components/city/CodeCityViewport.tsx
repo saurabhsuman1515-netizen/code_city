@@ -34,9 +34,11 @@ interface CameraGoal {
 function CameraController({
   goal,
   controlsRef,
+  resetTrigger,
 }: {
   goal: CameraGoal | null;
   controlsRef: React.RefObject<OrbitControlsImpl | null>;
+  resetTrigger: number;
 }) {
   const { camera } = useThree();
   const activeGoalRef = useRef<CameraGoal | null>(null);
@@ -48,7 +50,7 @@ function CameraController({
         target: goal.target.clone(),
       };
     }
-  }, [goal]);
+  }, [goal, resetTrigger]);
 
   useFrame((_, delta) => {
     const g = activeGoalRef.current;
@@ -403,19 +405,24 @@ function CitySceneContent({
 
   const cityBounds = useMemo(() => {
     let minX = -10, maxX = 10, minZ = -10, maxZ = 10;
+    let maxHeight = 0;
     for (const d of analysis.districts) {
       minX = Math.min(minX, d.center[0] - d.width / 2);
       maxX = Math.max(maxX, d.center[0] + d.width / 2);
       minZ = Math.min(minZ, d.center[1] - d.depth / 2);
       maxZ = Math.max(maxZ, d.center[1] + d.depth / 2);
     }
+    for (const building of analysis.buildings) {
+      maxHeight = Math.max(maxHeight, building.height);
+    }
     const span = Math.max(maxX - minX, maxZ - minZ, 18);
     return {
       centerX: (minX + maxX) / 2,
       centerZ: (minZ + maxZ) / 2,
       span,
+      maxHeight,
     };
-  }, [analysis.districts]);
+  }, [analysis.buildings, analysis.districts]);
 
   const cameraGoal = useMemo<CameraGoal | null>(() => {
     if (selectedBuildingId) {
@@ -442,7 +449,12 @@ function CitySceneContent({
       }
     }
     // Overview reset
-    const dist = cityBounds.span * 0.88 + 6;
+    const horizontalRadius = cityBounds.span / 2;
+    const verticalRadius = cityBounds.maxHeight / 2;
+    const boundingRadius = Math.sqrt(
+      horizontalRadius * horizontalRadius * 2 + verticalRadius * verticalRadius
+    );
+    const dist = (boundingRadius / Math.sin((42 * Math.PI) / 360)) * 1.15;
     return {
       position: new THREE.Vector3(
         cityBounds.centerX + dist * 0.55,
@@ -451,8 +463,13 @@ function CitySceneContent({
       ),
       target: new THREE.Vector3(cityBounds.centerX, 0.5, cityBounds.centerZ),
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedBuildingId, focusedDistrictId, resetTrigger, analysis.id]);
+  }, [
+    selectedBuildingId,
+    focusedDistrictId,
+    analysis.buildings,
+    analysis.districts,
+    cityBounds,
+  ]);
 
   const handleHover = (b: CityBuilding | null) => {
     setHoveredId(b?.id ?? null);
@@ -535,7 +552,11 @@ function CitySceneContent({
         minDistance={6}
         maxDistance={cityBounds.span * 2.2 + 18}
       />
-      <CameraController goal={cameraGoal} controlsRef={controlsRef} />
+      <CameraController
+        goal={cameraGoal}
+        controlsRef={controlsRef}
+        resetTrigger={resetTrigger}
+      />
     </>
   );
 }
@@ -651,7 +672,7 @@ export function CodeCityViewport(props: CodeCityViewportProps) {
         {webglSupported === true && (
           <Canvas
             dpr={pixelRatio}
-            camera={{ position: [28, 22, 32], fov: 42, near: 0.2, far: 300 }}
+            camera={{ position: [28, 22, 32], fov: 42, near: 0.2, far: 2000 }}
             shadows
             gl={{ antialias: true, powerPreference: 'high-performance' }}
             className="h-full w-full"

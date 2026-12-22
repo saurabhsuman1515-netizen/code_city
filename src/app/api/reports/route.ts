@@ -1,17 +1,51 @@
 import { NextRequest, NextResponse } from 'next/server';
-import type { CityAnalysis } from '@/lib/types';
+import { z } from 'zod';
+import { cityAnalysisSchema } from '@/lib/city-analysis-schema';
+import { readBoundedJson } from '@/lib/bounded-json';
+import { checkSharedRateLimit, getClientRateLimitKey } from '@/lib/rate-limit';
 
 export async function POST(req: NextRequest) {
+  const limit = Number(process.env.REPORTS_RATE_LIMIT_PER_MIN ?? 8);
+  let rateLimit;
   try {
-    const body = (await req.json()) as { analysis?: CityAnalysis };
-    const analysis = body.analysis;
-    if (!analysis?.repository?.fullName) {
-      return NextResponse.json(
-        { error: 'Repository analysis data is required to generate a report.' },
-        { status: 400 }
-      );
-    }
+    rateLimit = await checkSharedRateLimit(
+      'reports',
+      getClientRateLimitKey(req),
+      limit
+    );
+  } catch (error) {
+    console.error('Reports rate limiter is unavailable.', error);
+    return NextResponse.json(
+      { error: 'Reports are temporarily unavailable because shared rate limiting is not configured.' },
+      { status: 503 }
+    );
+  }
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: 'Too many report requests. Please wait before generating another report.' },
+      {
+        status: 429,
+        headers: { 'Retry-After': String(rateLimit.retryAfterSeconds) },
+      }
+    );
+  }
 
+  const bounded = await readBoundedJson(req, 2 * 1024 * 1024);
+  if (!bounded.ok) {
+    return NextResponse.json({ error: bounded.error }, { status: bounded.status });
+  }
+  const parsedBodySchema = z
+    .object({ analysis: cityAnalysisSchema })
+    .safeParse(bounded.value);
+  if (!parsedBodySchema.success) {
+    return NextResponse.json(
+      { error: 'A complete, valid repository analysis is required to generate a report.' },
+      { status: 400 }
+    );
+  }
+  const analysis = parsedBodySchema.data.analysis;
+
+  try {
     const worstDistricts = [...analysis.districts]
       .sort((a, b) => (a.healthScore ?? 100) - (b.healthScore ?? 100))
       .slice(0, 5);
@@ -52,10 +86,11 @@ export async function POST(req: NextRequest) {
       },
       { headers: { 'Cache-Control': 'no-store' } }
     );
-  } catch {
+  } catch (error) {
+    console.error('Report generation failed.', error);
     return NextResponse.json(
       { error: 'Failed to assemble codebase report.' },
-      { status: 400 }
+      { status: 500 }
     );
   }
 }

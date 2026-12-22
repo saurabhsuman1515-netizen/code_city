@@ -7,7 +7,7 @@ import { ArrowRight, Building2, FileText } from 'lucide-react';
 import { AppShell } from '@/components/layout/AppShell';
 import { AnalyticsCharts } from '@/components/charts/AnalyticsCharts';
 import { healthColor, riskColor, riskLabel } from '@/lib/scoring';
-import { getCityAnalysis } from '@/lib/storage';
+import { loadCityAnalysis } from '@/lib/storage';
 import type { CityAnalysis } from '@/lib/types';
 import { formatCompact, formatNumber } from '@/lib/utils';
 
@@ -16,10 +16,25 @@ export default function AnalyticsPage() {
   const repositoryId = params?.repositoryId ?? 'demo--living-arch';
   const [analysis, setAnalysis] = useState<CityAnalysis | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
-    setAnalysis(getCityAnalysis(repositoryId));
-    setLoaded(true);
+    let active = true;
+    setLoaded(false);
+    void loadCityAnalysis(repositoryId)
+      .then((found) => {
+        if (!active) return;
+        setAnalysis(found);
+        setLoaded(true);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : 'Could not load analytics.');
+        setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [repositoryId]);
 
   if (!loaded) {
@@ -36,7 +51,7 @@ export default function AnalyticsPage() {
         <div className="mx-auto max-w-md rounded-xl border border-white/10 bg-[#0B110E] p-8 text-center">
           <h1 className="font-display text-xl font-semibold">Analysis unavailable</h1>
           <p className="mt-2 text-sm text-[#8FA395]">
-            Scan this repository first to generate charts from actual source data.
+            {loadError || 'Scan this repository first to generate charts from actual source data.'}
           </p>
           <Link
             href="/analyze"

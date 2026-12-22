@@ -1,0 +1,167 @@
+import { z } from 'zod';
+
+const riskLevelSchema = z.enum([
+  'healthy',
+  'moderate',
+  'high',
+  'critical',
+  'insufficient',
+]);
+
+const weightsSchema = z.object({
+  complexity: z.number(),
+  churn: z.number(),
+  size: z.number(),
+  bugHistory: z.number(),
+  dependency: z.number(),
+});
+
+const repositorySchema = z.object({
+  id: z.string(),
+  owner: z.string(),
+  name: z.string(),
+  fullName: z.string(),
+  url: z.string(),
+  description: z.string(),
+  defaultBranch: z.string(),
+  stars: z.number(),
+  forks: z.number(),
+  openIssues: z.number(),
+  primaryLanguage: z.string(),
+  isPrivate: z.boolean(),
+  isDemo: z.boolean(),
+  pushedAt: z.string(),
+  avatarUrl: z.string().optional(),
+});
+
+const metricsSchema = z.object({
+  loc: z.number(),
+  fileSizeBytes: z.number(),
+  complexity: z.number().nullable(),
+  cyclomaticEstimate: z.number().nullable(),
+  maxFunctionLength: z.number().nullable(),
+  maxNestingDepth: z.number().nullable(),
+  churn: z.number().nullable(),
+  commitCount: z.number().nullable(),
+  bugFixCommits: z.number().nullable(),
+  bugRisk: z.number().nullable(),
+  dependencyCount: z.number(),
+  inboundDependencies: z.number(),
+  outboundDependencies: z.number(),
+  dependencyRisk: z.number(),
+  maintainability: z.number().nullable(),
+  duplicationSignal: z.number().nullable(),
+  potentiallyUnused: z.boolean(),
+  sizeScore: z.number(),
+});
+
+const commitSnippetSchema = z.object({
+  sha: z.string(),
+  message: z.string(),
+  author: z.string(),
+  date: z.string(),
+  isBugFix: z.boolean(),
+});
+
+const buildingSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  path: z.string(),
+  extension: z.string(),
+  language: z.string(),
+  directory: z.string(),
+  districtId: z.string(),
+  metrics: metricsSchema,
+  riskScore: z.number().nullable(),
+  riskLevel: riskLevelSchema,
+  riskReasons: z.array(z.string()),
+  lastModified: z.string().nullable(),
+  contributors: z.array(z.string()),
+  recentCommits: z.array(commitSnippetSchema),
+  githubUrl: z.string(),
+  analyzedContent: z.boolean(),
+  isImportant: z.boolean(),
+  imports: z.array(z.string()),
+  position: z.tuple([z.number(), z.number(), z.number()]),
+  width: z.number(),
+  depth: z.number(),
+  height: z.number(),
+});
+
+const districtSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  path: z.string(),
+  healthScore: z.number().nullable(),
+  fileCount: z.number(),
+  riskyFileCount: z.number(),
+  criticalFileCount: z.number(),
+  totalLoc: z.number(),
+  averageComplexity: z.number().nullable(),
+  recentChurn: z.number().nullable(),
+  dominantLanguage: z.string(),
+  architecturalStyle: z.enum(['terrace', 'canopy', 'citadel', 'pavilion', 'grove']),
+  hotspotFileIds: z.array(z.string()),
+  center: z.tuple([z.number(), z.number()]),
+  width: z.number(),
+  depth: z.number(),
+  accentColor: z.string(),
+});
+
+const summarySchema = z.object({
+  overallHealth: z.number().nullable(),
+  totalFiles: z.number(),
+  analyzedFiles: z.number(),
+  totalDirectories: z.number(),
+  totalLoc: z.number(),
+  highRiskFiles: z.number(),
+  criticalFiles: z.number(),
+  moderateFiles: z.number(),
+  healthyFiles: z.number(),
+  insufficientDataFiles: z.number(),
+  averageComplexity: z.number().nullable(),
+  averageChurn: z.number().nullable(),
+  totalDependencies: z.number(),
+  totalCommitsSampled: z.number(),
+  bugFixCommitRatio: z.number(),
+});
+
+export const cityAnalysisSchema = z.object({
+  id: z.string(),
+  scannedAt: z.string(),
+  scanLimits: z.object({
+    treeEntriesTotal: z.number(),
+    treeEntriesScanned: z.number(),
+    sourceFilesFetched: z.number(),
+    commitsSampled: z.number(),
+    truncated: z.boolean(),
+  }),
+  weights: weightsSchema,
+  repository: repositorySchema,
+  summary: summarySchema,
+  districts: z.array(districtSchema),
+  buildings: z.array(buildingSchema),
+  roads: z.array(z.object({
+    id: z.string(),
+    fromBuildingId: z.string(),
+    toBuildingId: z.string(),
+    fromDistrictId: z.string(),
+    toDistrictId: z.string(),
+    crossDistrict: z.boolean(),
+    weight: z.number(),
+  })),
+  languages: z.array(z.object({
+    name: z.string(),
+    files: z.number(),
+    loc: z.number(),
+    percentage: z.number(),
+    color: z.string(),
+  })),
+  commitActivity: z.array(z.object({
+    date: z.string(),
+    label: z.string(),
+    commits: z.number(),
+    bugFixes: z.number(),
+  })),
+  warnings: z.array(z.string()),
+});

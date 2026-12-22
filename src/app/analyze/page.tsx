@@ -331,16 +331,23 @@ function AnalyzeContent() {
           )}
 
           {result && (
-            <div className="mt-5 flex items-center justify-between border-t border-white/[0.08] pt-4 text-xs">
-              <span className="text-[#9BAE9F]">
-                Mapped {result.summary.totalFiles} files across {result.districts.length} districts. Opening city…
-              </span>
-              <Link
-                href={`/city/${result.id}`}
-                className="font-medium text-[#34C785] hover:text-[#66DDA3]"
-              >
-                Open now →
-              </Link>
+            <div className="mt-5 border-t border-white/[0.08] pt-4">
+              <div className="flex items-center justify-between gap-3 text-xs">
+                <span className="text-[#9BAE9F]">
+                  Mapped {result.summary.totalFiles} files across {result.districts.length} districts. Opening city…
+                </span>
+                <Link
+                  href={`/city/${result.id}`}
+                  className="shrink-0 font-medium text-[#34C785] hover:text-[#66DDA3]"
+                >
+                  Open now →
+                </Link>
+              </div>
+              {result.warnings.length > 0 && (
+                <ul aria-label="Scan notes" className="mt-3 space-y-1 text-[11px] text-[#E5C989]">
+                  {result.warnings.map((warning, index) => <li key={`${index}-${warning}`}>{warning}</li>)}
+                </ul>
+              )}
             </div>
           )}
         </div>

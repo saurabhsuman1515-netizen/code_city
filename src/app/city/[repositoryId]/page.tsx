@@ -18,7 +18,7 @@ import { AppShell } from '@/components/layout/AppShell';
 import { CityLegend } from '@/components/city/CityLegend';
 import { FileInsightPanel } from '@/components/city/FileInsightPanel';
 import { healthColor } from '@/lib/scoring';
-import { getCityAnalysis } from '@/lib/storage';
+import { loadCityAnalysis } from '@/lib/storage';
 import type {
   CityAnalysis,
   CityBuilding,
@@ -46,6 +46,7 @@ export default function CityPage() {
 
   const [analysis, setAnalysis] = useState<CityAnalysis | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState('');
   const [selectedBuilding, setSelectedBuilding] = useState<CityBuilding | null>(
     null
   );
@@ -58,9 +59,24 @@ export default function CityPage() {
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
 
   useEffect(() => {
-    const found = getCityAnalysis(repositoryId);
-    setAnalysis(found);
-    setLoaded(true);
+    let active = true;
+    setLoaded(false);
+    setLoadError('');
+    void loadCityAnalysis(repositoryId)
+      .then((found) => {
+        if (!active) return;
+        setAnalysis(found);
+        setLoaded(true);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : 'Could not load this city.');
+        setAnalysis(null);
+        setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
   }, [repositoryId]);
 
   const searchResults = useMemo(() => {
@@ -92,8 +108,7 @@ export default function CityPage() {
             City snapshot not found locally
           </h1>
           <p className="mt-2 text-sm text-[#8FA395]">
-            This repository has not been cached in your browser yet. Run a live scan
-            to rebuild its deterministic 3D city.
+            {loadError || 'This city is not in this browser or your signed-in account. Run a live scan to rebuild its deterministic 3D city.'}
           </p>
           <div className="mt-5 flex justify-center gap-3">
             <Link
@@ -314,7 +329,7 @@ export default function CityPage() {
           />
 
           {/* Risk Filter Pills */}
-          <div className="absolute right-3 top-3 z-20 flex flex-wrap gap-1 rounded-lg border border-white/10 bg-[#080E0B]/88 p-1 backdrop-blur-md">
+          <div className="absolute left-3 right-auto top-14 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-1 rounded-lg border border-white/10 bg-[#080E0B]/88 p-1 backdrop-blur-md sm:left-auto sm:right-3 sm:top-3">
             {RISK_FILTERS.map((f) => (
               <button
                 key={f.value}

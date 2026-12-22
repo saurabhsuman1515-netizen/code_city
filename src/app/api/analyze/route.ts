@@ -3,6 +3,8 @@ import { z } from 'zod';
 import { analyzeGitHubRepository } from '@/lib/analyzer';
 import { GitHubApiError, parseGitHubRepoUrl } from '@/lib/github';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { persistCityAnalysis } from '@/lib/repository-persistence';
+import type { CityAnalysis } from '@/lib/types';
 
 const analyzeBodySchema = z.object({
   url: z.string().min(3).max(300),
@@ -70,10 +72,11 @@ export async function POST(req: NextRequest) {
   // Optional GitHub OAuth session token for private repositories (kept strictly server-side)
   let oauthToken: string | undefined;
   let githubOAuthUser = false;
+  let supabaseClient: Awaited<ReturnType<typeof createSupabaseServerClient>> = null;
   try {
-    const supabase = await createSupabaseServerClient();
-    if (supabase) {
-      const { data } = await supabase.auth.getSession();
+    supabaseClient = await createSupabaseServerClient();
+    if (supabaseClient) {
+      const { data } = await supabaseClient.auth.getSession();
       githubOAuthUser = data.session?.user.app_metadata?.provider === 'github';
       if (data.session?.provider_token) {
         oauthToken = data.session.provider_token;
@@ -82,6 +85,19 @@ export async function POST(req: NextRequest) {
   } catch {
     // Continue with unauthenticated/server token scan for public repositories
   }
+
+  const persistForSignedInUser = async (analysis: CityAnalysis) => {
+    if (!supabaseClient) return analysis;
+    try {
+      await persistCityAnalysis(supabaseClient, analysis);
+    } catch (error) {
+      console.error('Could not save repository analysis to the signed-in account.', error);
+      analysis.warnings.push(
+        'The scan completed, but could not be saved to your account. Check the Supabase repositories and analysis_snapshots tables.'
+      );
+    }
+    return analysis;
+  };
 
   const withPrivateAccessHint = (error: GitHubApiError) => {
     if (
@@ -125,6 +141,7 @@ export async function POST(req: NextRequest) {
           weights: parsed.data.weights,
           onProgress: (stage) => send('progress', { stage }),
         })
+          .then(persistForSignedInUser)
           .then((analysis) => send('complete', analysis))
           .catch((err: unknown) => {
             if (err instanceof GitHubApiError) {
@@ -160,6 +177,7 @@ export async function POST(req: NextRequest) {
       token: oauthToken,
       weights: parsed.data.weights,
     });
+    await persistForSignedInUser(analysis);
 
     return NextResponse.json(analysis, {
       status: 200,
