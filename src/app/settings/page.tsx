@@ -43,12 +43,7 @@ export default function SettingsPage() {
   };
 
   const handleResetIntro = () => {
-    try {
-      window.sessionStorage.removeItem('codecity:intro-played:v1');
-      window.location.href = '/';
-    } catch {
-      // ignore
-    }
+    window.location.href = '/';
   };
 
   return (

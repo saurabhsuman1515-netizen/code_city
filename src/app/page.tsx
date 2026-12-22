@@ -164,7 +164,7 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-[#060A08] text-[#F3F7F4]">
-      {/* Signature ~4s 3D living tree & butterflies opening experience */}
+      {/* Signature ~7s 3D living tree & butterflies opening experience */}
       <IntroExperience key={replayIntro} forcePlay={replayIntro > 0} />
 
       <LandingHeader />

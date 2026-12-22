@@ -607,8 +607,8 @@ function IntroDirector({
     camera.lookAt(0, 1.05 + easedDolly * 0.45, 0);
 
     let phase: 'tree' | 'butterflies' | 'landing' | 'reveal' | 'done' = 'tree';
-    if (t >= 4.25) phase = 'done';
-    else if (t >= 3.0) phase = 'reveal';
+    if (t >= 7.25) phase = 'done';
+    else if (t >= 5.85) phase = 'reveal';
     else if (t >= 2.0) phase = 'landing';
     else if (t >= 0.85) phase = 'butterflies';
 

@@ -6,8 +6,6 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { CodeCityLogo } from '@/components/brand/CodeCityLogo';
 import { WebGLBoundary, useWebGLSupport } from '@/components/ui/WebGLBoundary';
 
-const SESSION_KEY = 'codecity:intro-played:v1';
-
 const LivingTreeScene = dynamic(
   () => import('./LivingTreeScene').then((m) => m.LivingTreeScene),
   { ssr: false }
@@ -69,11 +67,6 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
   const webglSupported = useWebGLSupport();
 
   const finishIntro = useCallback(() => {
-    try {
-      window.sessionStorage.setItem(SESSION_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
     setFadingOut(true);
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 650;
     window.setTimeout(() => {
@@ -92,17 +85,6 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
       return;
     }
 
-    let alreadyPlayed = false;
-    try {
-      alreadyPlayed = window.sessionStorage.getItem(SESSION_KEY) === '1';
-    } catch {
-      alreadyPlayed = false;
-    }
-
-    if (alreadyPlayed && !forcePlay) {
-      return;
-    }
-
     setSimplified(window.innerWidth < 768);
     elapsedRef.current = 0;
     setFadingOut(false);
@@ -116,8 +98,8 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
     }
 
     // Guaranteed fallback timeline even if WebGL runs slowly or is unavailable
-    const logoTimer = window.setTimeout(() => setShowLogo(true), 2850);
-    const doneTimer = window.setTimeout(() => finishIntro(), 4350);
+    const logoTimer = window.setTimeout(() => setShowLogo(true), 5850);
+    const doneTimer = window.setTimeout(() => finishIntro(), 7350);
 
     return () => {
       window.clearTimeout(logoTimer);
@@ -199,7 +181,7 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
             }}
           />
 
-          {/* Centered brand reveal at 3–4 seconds */}
+          {/* Centered brand reveal near the end of the opening sequence */}
           <AnimatePresence>
             {showLogo && (
               <motion.div
@@ -231,7 +213,7 @@ export function IntroExperience({ forcePlay = false, onComplete }: IntroExperien
             <motion.div
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ duration: reducedMotion ? 0 : 4.3, ease: 'linear' }}
+              transition={{ duration: reducedMotion ? 0 : 7.3, ease: 'linear' }}
               style={{ transformOrigin: 'left' }}
               className="h-full bg-[#34C785]/70"
             />
